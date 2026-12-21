@@ -1,0 +1,96 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+public sealed partial class LocalDominoTable
+{
+    bool home,claimed;
+    int[] schedule;
+    int day, claimValue;
+    double resetTime;
+
+    void GoHome()
+    {
+        if(Session==null || Session.Busy || loading)return;
+        home=true;
+        rooms=showroom=false;
+        editing=previewTheme=confirm=-1;
+        roomHint=null;
+        selected=null;
+        Wallet();
+    }
+
+    void HomeButton(string title,float x,float y,float width,Color fill,Color ink,UnityEngine.Events.UnityAction action)
+    {
+        var button=Box(title,x,y,width,64,fill);
+        if(action!=null) Click(button,action);
+        Label(title,x,y,width-12,25,ink,true);
+    }
+
+    void HomeScreen()
+    {
+        counter=Node("Home screen",0,0,1200,780);
+        counter.localScale=Vector3.one*Mathf.Min(w/1220,h/800);
+        var teal=new Color32(21,74,76,255);
+        var rose=new Color32(255,154,166,255);
+        Box("Header",0,335,1152,88,Dark);
+        Box("Logo",-521,335,27,54,Color.white,art.Face(6,6,themes[0])).rectTransform.localRotation=Quaternion.Euler(0,0,-16);
+        Label(Session.DisplayName??"Guest",-310,335,360,31,Paper,true);
+        Label(walletReady?coins+" Coins":"...",48,335,217,27,Gold,true);
+        Label(walletReady?rubies+" Rubies":"...",273,335,211,27,rose,true);
+        HomeButton(Session.SignedIn?"Sign out":"Sign in",472,335,172,teal,Paper,SwitchPlayer);
+
+        Box("Play trim",-201,92,750,350,Brass);
+        Box("Play panel",-201,92,742,342,Dark);
+        Label("D O M I N O E S",-346,194,395,21,Gold,true);
+        Label("Cutthroat",-346,124,404,62,Paper,true);
+        bool resume=!string.IsNullOrEmpty(Session.Id) && !expired && Game?.MatchOver!=true;
+        Label(waiting?"Room  /  "+seated+" of 4 seated":multiplayer && resume?"Live table  /  Round "+Game?.Round:
+            resume?"Continue your table":"Practice or join three friends",-346,61,407,23,Mint);
+        for(int i=-1;i<=1;i++){
+            var face=Box("Domino",9+66*i,130-17*i*i,88,176,Color.white,art.Face(i+5,i+5,themes[i+1]));
+            face.rectTransform.localRotation=Quaternion.Euler(0,0,-24*i);
+        }
+        HomeButton(resume?"Resume":"Practice",-367,-13,340,Gold,Dark,()=>{
+            if(loading||Session.Busy)return;
+            home=false;
+            if(resume)Session.Refresh();else Session.Request("new");
+            Draw();
+        });
+        HomeButton("Live rooms",-5,-13,315,teal,Paper,()=>{
+            if(loading||Session.Busy)return;
+            home=false;rooms=true;Draw();
+        });
+
+        Box("Shop trim",386,92,380,350,Brass);
+        Box("Shop panel",386,92,372,342,Oak);
+        if(!merchantPortrait)merchantPortrait=Resources.Load<Texture2D>("DominoMerchant");
+        var portrait=Node("Nia",386,154,364,208).gameObject.AddComponent<RawImage>();
+        portrait.texture=merchantPortrait;
+        portrait.uvRect=new Rect(0,.39f,1,.39f);
+        portrait.raycastTarget=false;
+        HomeButton("Shop",302,-13,154,Gold,Dark,()=>{if(!loading){editing=0;Wallet();}});
+        HomeButton("Finishers",479,-13,164,Dark,Paper,()=>{if(!loading){showroom=true;Wallet();}});
+
+        Box("Daily panel",0,-239,1152,270,Dark);
+        Label("Daily sign-in",-400,-154,320,35,Paper,true);
+        Label(!Session.SignedIn?"Sign in to collect Coins":claimed?"Collected  /  +"+claimValue+" Coins":"Resets at midnight UTC",
+            29,-154,460,23,Mint);
+        if(!walletReady || schedule==null){
+            Label(loading?"Loading your collection...":"Unable to load your collection.",0,-260,800,26,Paper);
+            if(!loading)HomeButton("Retry",422,-154,244,Gold,Dark,()=>Wallet());
+            return;
+        }
+        for(int i=0;i<schedule.Length;i++){
+            float x=(i-3)*155;
+            bool current=i==day && Session.SignedIn;
+            bool done=Session.SignedIn && (i<day || current && claimed);
+            Box("Reward "+i,x,-271,141,137,current?Gold:teal);
+            Label(done?"Claimed":"Day "+(i+1),x,-239,137,21,current?Dark:Mint,true);
+            Label("+"+(current && claimed?claimValue:schedule[i]),x,-281,130,36,current?Dark:Gold,true);
+            Label("Coins",x,-319,130,17,current?Dark:Paper);
+        }
+        if(!Session.SignedIn)HomeButton("Sign in",422,-154,244,Gold,Dark,SwitchPlayer);
+        else if(claimed)HomeButton("Claimed",422,-154,244,teal,Mint,null);
+        else HomeButton(loading?"Please wait":"Claim "+claimValue+" Coins",422,-154,244,Gold,Dark,()=>Wallet("daily"));
+    }
+}

@@ -1,0 +1,151 @@
+using UnityEngine;
+using TMPro;
+
+public sealed partial class LocalDominoTable
+{
+    bool accountScreen, registering, submitting;
+    string gameEndpoint, accountMessage, address="", alias="";
+    TMP_InputField passwordInput;
+
+    TMP_InputField AccountField(string title,string initial,float y,bool secret=false)
+    {
+        Label(title,0,y+52,620,21,Mint,true);
+        var box=Box(title+" field",0,y,610,62,Paper);
+        box.raycastTarget=true;
+        var viewport=Node("Text area",0,0,572,56);
+        viewport.SetParent(box.rectTransform,false);
+        viewport.gameObject.AddComponent<UnityEngine.UI.RectMask2D>();
+        var text=Label("",0,0,570,27,Dark);
+        text.rectTransform.SetParent(viewport,false);
+        text.alignment=TextAlignmentOptions.MidlineLeft;
+        text.richText=false;
+        text.textWrappingMode=TextWrappingModes.NoWrap;
+        var field=box.gameObject.AddComponent<TMP_InputField>();
+        field.targetGraphic=box;
+        field.textViewport=viewport;
+        field.textComponent=text;
+        field.richText=false;
+        field.characterLimit=secret?72:254;
+        if(secret) field.contentType=TMP_InputField.ContentType.Password;
+        field.text=initial;
+        return field;
+    }
+
+    void AccountScreen()
+    {
+        Box("Border",0,0,740,750,Gold);
+        Box("Account panel",0,0,734,744,Dark);
+        Label("C U T T H R O A T",0,322,640,22,Gold,true);
+        Label(registering?"Create account":"Sign in",0,262,630,44,Paper,true);
+        if(registering) AccountField("Display name",alias,151).onValueChanged.AddListener(value=>alias=value);
+        AccountField("Email",address,registering?37:106).onValueChanged.AddListener(value=>address=value);
+        passwordInput=AccountField(registering?"Password  /  12 or more characters":"Password","",registering?-77:-15,true);
+        if(!registering)
+        {
+            RecoveryLink("Forgot password?",-160,true);
+            RecoveryLink("Resend verification",160,false);
+        }
+        var note=Label(accountMessage??"Your collection and progress follow your account.",0,-146,700,19,Mint);
+        note.enableAutoSizing=true;
+        note.fontSizeMin=13;
+        ActionButton(submitting?"Please wait":registering?"Register":"Sign in",0,-209,()=>SubmitAccount());
+        ActionButton(registering?"Sign in":"Register",-147,-304,()=>{
+            if(submitting)return;
+            registering=!registering;accountMessage=null;Draw();
+        });
+        ActionButton("Guest",147,-304,()=>{if(!submitting) EnterTable();});
+    }
+
+    void RecoveryLink(string title,float x,bool reset)
+    {
+        Click(Box(title,x,-86,303,48,new Color32(18,65,67,255)),()=>RequestEmail(reset));
+        Label(title,x,-86,295,22,Gold,true);
+    }
+
+    async void RequestEmail(bool reset)
+    {
+        if(submitting)return;
+        if(string.IsNullOrWhiteSpace(address)){
+            accountMessage="Enter your email above first.";
+            Draw();
+            return;
+        }
+        var session=Session;
+        submitting=true;
+        accountMessage="Requesting email...";
+        Draw();
+        try { accountMessage=await session.RequestEmail(address.Trim(),reset); }
+        catch(System.Exception ex) {
+            accountMessage=ex is System.InvalidOperationException ? ex.Message : "Could not contact the account service.";
+        }
+        finally { submitting=false; if(this && Session==session && accountScreen) Draw(); }
+    }
+
+    async void SubmitAccount()
+    {
+        if(submitting)return;
+        submitting=true;
+        var password=passwordInput.text;
+        passwordInput.text="";
+        var session=Session;
+        try {
+            var request=session.SignIn(registering,address.Trim(),password,alias.Trim());
+            password="";
+            Draw();
+            await request;
+            if(!this || Session!=session)return;
+            if(session.SignedIn) EnterTable();
+            else {
+                registering=false;
+                accountMessage="Check your email to activate your account, then sign in.";
+            }
+        }
+        catch(System.Exception ex) {
+            if(!this || Session!=session)return;
+            accountMessage=ex is System.InvalidOperationException ? ex.Message : "Could not reach the sign-in service.";
+        }
+        finally { submitting=false; if(this && accountScreen) Draw(); }
+    }
+
+    async void SwitchPlayer()
+    {
+        if(Session==null || submitting || Session.Busy || loading || store?.Busy==true)return;
+        submitting=true;
+        try { await Session.Logout(); }
+        catch(System.Exception) { roomHint="Could not sign out. Retry when connected.";Draw();return; }
+        finally { submitting=false; }
+        if(!this)return;
+        store?.Dispose();store=null;
+        Session.Dispose();
+        Game=null; roomId=null; selected=null; roomHint=null;
+        walletVersion++; walletReady=loading=false;sets=effects=null;
+        expired=waiting=rooms=multiplayer=showroom=false;
+        confirm=editing=previewTheme=-1;
+        coins=rubies=equipped=0;
+        for(int i=0;i<4;i++) themes[i]=i;
+        address=alias="";
+        registering=false;
+        BeginAccount();
+    }
+
+    void BeginAccount()
+    {
+        home=claimed=false;
+        schedule=null;
+        resetTime=0;
+        accountMessage=error=null;
+        Session=new DominoSession(gameEndpoint,ApplyServer,message=>{error=message;Draw();});
+        accountScreen=true;
+        Draw();
+    }
+
+    void EnterTable()
+    {
+        accountScreen=false;
+        Draw();
+        string invite=DominoSession.Option("-dominoRoom");
+        if(invite=="host")Session.Request("host");
+        else if(System.Text.RegularExpressions.Regex.IsMatch(invite,"^[a-f0-9]{24}$"))Session.Request("join",room:invite);
+        else GoHome();
+    }
+}

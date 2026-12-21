@@ -53,6 +53,43 @@ public sealed class DominoArt : System.IDisposable
         new Color32(255,206,101,255), new Color32(164,251,194,255), new Color32(255,193,134,255)
     };
 
+    // One design per set. Hidden tiles never need values or a hand index.
+    readonly Sprite[] backs = new Sprite[Titles.Length];
+    public Sprite Back(int theme)
+    {
+        if (backs[theme]) return backs[theme];
+        Color trim=Trim[theme], body=Base[theme];
+        var back=Draw(128,256,(x,y)=>{
+            float u=Mathf.Abs(x-64), v=Mathf.Abs(y-128);
+            float edge=Mathf.Min(64-u,128-v);
+            float radius=Mathf.Sqrt(u*u+v*v);
+            float angle=Mathf.Atan2(v,u);
+            Color c=Color.Lerp(body,Ink,.10f+.22f*(1-y/256));
+            float line;
+            switch(theme)
+            {
+                case 0: line=u+v; break;                              // Ivory lattice
+                case 1: line=v+9*Mathf.Cos(u*.087f); break;           // Lagoon waves
+                case 2: line=v-u*.8f; break;                          // Ember chevrons
+                case 3: line=radius+7*Mathf.Cos(6*angle); break;      // Orchid petals
+                case 4: line=radius; break;                           // Midnight rings
+                case 5: line=Mathf.Max(u,v*.54f); break;               // Jade frames
+                default: line=u-v*.55f; break;                        // Crimson facets
+            }
+            if(Mathf.Repeat(line,22)<4)c=Color.Lerp(c,trim,.54f);
+            float diamond=u+v*.61f;
+            if(diamond<48)c=diamond>43?trim:Color.Lerp(body,Ink,.52f);
+            float crest=20+8*Mathf.Cos((4+2*(theme%4))*angle);
+            if(radius<crest)c=trim;
+            if(u+v*.66f<9)c=body;
+            if(u+Mathf.Abs(v-95)<10)c=trim;
+            if(edge<13)c=edge<4?Color.Lerp(body,Ink,.58f):edge<9?trim:body;
+            return Rounded(c,x,y,128,256,14);
+        });
+        back.name=Titles[theme]+" back";
+        return backs[theme]=back;
+    }
+
     public Sprite Face(int top,int bottom,int theme)
     {
         if (faces[theme,top,bottom]) return faces[theme,top,bottom];
@@ -116,6 +153,7 @@ public sealed class DominoArt : System.IDisposable
     public void Dispose()
     {
         foreach (var s in faces) Release(s);
+        foreach (var s in backs) Release(s);
         Release(Panel);
         Release(Felt);
     }

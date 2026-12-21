@@ -24,7 +24,7 @@ public sealed partial class LocalDominoTable
         Draw();
         float span=Mathf.Min(360,(w-64)/3);
         var start=winner==0 ? new Vector2(0,-h*.5f+94) : new Vector2((winner-2)*span,h*.5f-127);
-        StartCoroutine(Slam(winner==0 ? equipped : 0,start,
+        StartCoroutine(Slam(winner==0 ? equipped : multiplayer ? seatEffects[winner] : 0,start,
             winner==0 ? "DOMINO!" : Names[winner].ToUpperInvariant()+"  WINS"));
     }
 
@@ -89,8 +89,9 @@ public sealed partial class LocalDominoTable
         Draw();
     }
 
-    int coins, rubies, reward=10, bonus=15, confirm=-1, walletVersion;
-    int[] prices={0,30,60};
+    readonly int[] savedSeats={0,1,2,3};
+    int coins, rubies, reward, bonus, confirm=-1, walletVersion;
+    int[] prices=new int[FxNames.Length];
     bool[] owned={true,false,false};
     bool loading, walletReady;
     string notice;
@@ -122,24 +123,42 @@ public sealed partial class LocalDominoTable
         Draw();
     }
 
-    string Currency(int id) => id==2 ? "Rubies" : "Coins";
+    string Currency(int id) => (string)effects[id]["currency"];
 
     async void Wallet(string action=null,int id=0)
     {
         if (Session==null || loading) return;
         var source=Session;
+        var previous=(int[])savedSeats.Clone();
         int request=++walletVersion;
         loading=true;
         notice=null;
         confirm=-1;
-        if ((showroom || editing>=0) && !finishing) Draw();
+        if ((home || showroom || editing>=0) && !finishing) Draw();
         try
         {
-            var state=await source.Finishers(action,id);
+            var quote=action=="buyTheme"?sets[id]:action=="buy"?effects[id]:null;
+            var state=await source.Finishers(action,id,action=="themes"?practiceSeats:null,quote as Newtonsoft.Json.Linq.JObject);
             if (!this || source!=Session || request!=walletVersion) return;
             themePrices=state["themePrices"].ToObject<int[]>();
             unlocked=state["themes"].ToObject<int[]>();
-            if (!loadedPaidThemes) { LoadThemes(); loadedPaidThemes=true; }
+            sets=(Newtonsoft.Json.Linq.JArray)state["catalog"]["themes"];
+            effects=(Newtonsoft.Json.Linq.JArray)state["catalog"]["effects"];
+            for(int i=0;i<sets.Count;i++) DominoArt.Titles[i]=(string)sets[i]["name"];
+            for(int i=0;i<effects.Count;i++) FxNames[i]=(string)effects[i]["name"];
+            var saved=state["seatThemes"]?.ToObject<int[]>();
+            for(int i=0;i<4;i++) {
+                int slot=saved!=null && saved.Length==4 ? saved[i] : i;
+                practiceSeats[i]=Owns(slot) && Visible(sets,slot) ? slot : 0;
+                if(i==0 || !multiplayer)themes[i]=practiceSeats[i];
+            }
+            practiceSeats.CopyTo(savedSeats,0);
+            schedule=state["catalog"]["dailyCoins"].ToObject<int[]>();
+            var daily=state["daily"];
+            day=(int)daily["index"];
+            claimed=(bool)daily["claimed"];
+            claimValue=(int)daily["amount"];
+            resetTime=Time.realtimeSinceStartupAsDouble+System.Math.Max(1,((long)daily["resetAt"]-(long)daily["serverTime"])/1000.0);
             coins=(int)state["coins"];
             rubies=(int)state["rubies"];
             prices=state["prices"].ToObject<int[]>();
@@ -154,13 +173,19 @@ public sealed partial class LocalDominoTable
             {
                 notice=DominoArt.Titles[id]+" unlocked. Select a seat to use it.";
                 previewTheme=-1;
-                if (editing>=0) { Assign(id); PlayerPrefs.SetString(ThemeKey,string.Concat(themes)); PlayerPrefs.Save(); }
+
             }
+            else if(action=="themes") notice="Tiles saved to your profile.";
+            else if(action=="daily") notice=null;
             else if(action!=null) notice=FxNames[id]+" equipped";
         }
         catch (System.Exception)
         {
             walletReady=false;
+            if(action=="themes") {
+                previous.CopyTo(practiceSeats,0);
+                for(int i=0;i<(multiplayer?1:4);i++)themes[i]=previous[i];
+            }
             notice="Could not refresh inventory. Reopen FX to retry.";
         }
         finally
@@ -168,7 +193,7 @@ public sealed partial class LocalDominoTable
             if (this && request==walletVersion)
             {
                 loading=false;
-                if ((showroom || editing>=0) && !finishing) Draw();
+                if (!finishing) Draw();
             }
         }
     }
@@ -186,6 +211,7 @@ public sealed partial class LocalDominoTable
     {
         for(int i=0;i<FxNames.Length;i++)
         {
+            if(!Visible(effects,i)) continue;
             int id=i;
             float x=(i-1)*270;
             var color=DominoImpact.Accent(i);
@@ -210,6 +236,6 @@ public sealed partial class LocalDominoTable
         Click(Box("Buy Rubies",156,-279,364,64,new Color32(167,29,75,255)),BuyRubies);
         Label(store?.Price==null ? "Ruby info" : store.Busy ? "Pending..." : packAmount+" Rubies  /  "+store.Price,
             156,-279,352,24,Paper,true);
-        ActionButton("To table",-189,-279,()=>{showroom=false; confirm=-1; nextMove=Time.unscaledTime+.7f; Draw();});
+        ActionButton(home?"Home":"To table",-189,-279,()=>{showroom=false; confirm=-1; nextMove=Time.unscaledTime+.7f; Draw();});
     }
 }

@@ -82,7 +82,7 @@ public sealed partial class LocalDominoTable
         if (active) return;
         Click(button,()=>{
             if (loading) return;
-            if (editing>=0)
+            if (editing>=0 && Session==null)
             {
                 PlayerPrefs.SetString(ThemeKey,string.Concat(themes));
                 PlayerPrefs.Save();
@@ -99,7 +99,7 @@ public sealed partial class LocalDominoTable
     {
         int id=confirm;
         bool theme=editing>=0;
-        bool premium=theme ? id==6 : id==2;
+        bool premium=(theme ? (string)sets[id]["currency"] : Currency(id))=="Rubies";
         string currency=premium ? "Rubies" : "Coins";
         string item=theme ? DominoArt.Titles[id] : FxNames[id];
         int price=theme ? themePrices[id] : prices[id];
@@ -145,7 +145,7 @@ public sealed partial class LocalDominoTable
         else if (premium && store?.Price!=null)
             ActionButton(store.Price,150,-289,BuyRubies);
         else
-            ActionButton("To table",150,-289,()=>{
+            ActionButton(home?"Home":"To table",150,-289,()=>{
                 confirm=previewTheme=-1;
                 showroom=false;
                 notice=null;

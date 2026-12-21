@@ -13,7 +13,11 @@ public sealed class DominoSession : IDisposable
 {
     readonly HttpClient http;
     public bool Secure => endpoint.StartsWith("https://",StringComparison.OrdinalIgnoreCase);
-    readonly string key, user, endpoint;
+    readonly string endpoint;
+    string key, user, authToken, lastStyles;
+    public string DisplayName {get; private set;}
+    public bool SignedIn => authToken!=null;
+    public bool Expired {get;private set;}
     readonly Action<JObject> receive;
     readonly Action<string> failed;
     WebSocket socket;
@@ -42,7 +46,8 @@ public sealed class DominoSession : IDisposable
         endpoint = url.TrimEnd('/').Replace("://localhost:","://127.0.0.1:");
         this.receive = receive;
         this.failed = failed;
-        key = "Cutthroat."+original;
+        // Keep local guest progress when the development service changes ports.
+        key = "Cutthroat."+(original=="http://127.0.0.1:3022" ? "http://127.0.0.1:3001" : original);
         if (Option("-dominoProfile")!="") key+="."+Option("-dominoProfile");
         user = PlayerPrefs.GetString(key+".player","");
         if (string.IsNullOrEmpty(user))
@@ -52,7 +57,7 @@ public sealed class DominoSession : IDisposable
             PlayerPrefs.Save();
         }
         Id = PlayerPrefs.GetString(key+".game","");
-        http = new HttpClient(new HttpClientHandler { UseProxy = !new Uri(endpoint).IsLoopback });
+        http = new HttpClient(new HttpClientHandler { AllowAutoRedirect=false, UseProxy = !new Uri(endpoint).IsLoopback });
         http.Timeout = TimeSpan.FromSeconds(15);
         if (Secure)
         {
@@ -72,6 +77,49 @@ public sealed class DominoSession : IDisposable
         http.DefaultRequestHeaders.Add("X-User-Id",user);
     }
 
+    public async Task SignIn(bool register,string email,string password,string displayName)
+    {
+        if (!Secure && !new Uri(endpoint).IsLoopback) throw new InvalidOperationException("Sign-in requires HTTPS.");
+        var credentials=new JObject { ["email"]=email,["password"]=password,["displayName"]=displayName };
+        using(var form=new StringContent(credentials.ToString(Formatting.None),Encoding.UTF8,"application/json"))
+        using(var res=await http.PostAsync(endpoint+"/api/auth/"+(register?"register":"login"),form))
+        {
+            if(disposed) return;
+            var result=JObject.Parse(await res.Content.ReadAsStringAsync());
+            if(!res.IsSuccessStatusCode) throw new InvalidOperationException((string)result["error"]??"Sign-in failed");
+            if(register && (int)res.StatusCode==202)return;
+            if(string.IsNullOrEmpty((string)result["token"]))throw new InvalidOperationException("Sign in again.");
+            authToken=(string)result["token"];
+            user=(string)result["player"]["id"];
+            DisplayName=(string)result["player"]["displayName"];
+            key+="."+user;
+            Id=(string)result["gameId"]??"";
+            http.DefaultRequestHeaders.Remove("X-User-Id");
+            http.DefaultRequestHeaders.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",authToken);
+        }
+    }
+
+    public async Task<string> RequestEmail(string address,bool reset)
+    {
+        if(!Secure && !new Uri(endpoint).IsLoopback) throw new InvalidOperationException("Email requests require HTTPS.");
+        var data=new JObject {["email"]=address};
+        var route=reset?"forgot-password":"resend-verification";
+        using(var body=new StringContent(data.ToString(Formatting.None),Encoding.UTF8,"application/json"))
+        using(var response=await http.PostAsync(endpoint+"/api/auth/"+route,body))
+        {
+            var result=JObject.Parse(await response.Content.ReadAsStringAsync());
+            if(!response.IsSuccessStatusCode)throw new InvalidOperationException((string)result["error"]);
+            return (string)result["message"];
+        }
+    }
+
+    public async Task Logout()
+    {
+        if(SignedIn && !Expired)
+            using(var res=await http.PostAsync(endpoint+"/api/auth/logout",null))
+                if((int)res.StatusCode!=401) res.EnsureSuccessStatusCode();
+    }
+
     public void Tick()
     {
 #if !UNITY_WEBGL || UNITY_EDITOR
@@ -89,7 +137,8 @@ public sealed class DominoSession : IDisposable
         var uri = new UriBuilder(endpoint);
         uri.Scheme = uri.Scheme=="https" ? "wss" : "ws";
         uri.Query = "gameId="+Id+"&userId="+Uri.EscapeDataString(user);
-        var current = socket = new WebSocket(uri.ToString());
+        var current = socket = new WebSocket(uri.ToString(),SignedIn ?
+            new System.Collections.Generic.Dictionary<string,string>{{"Authorization","Bearer "+authToken}} : null);
         current.OnMessage += bytes => {
             if (current!=socket || disposed) return;
             var notice = JObject.Parse(Encoding.UTF8.GetString(bytes));
@@ -121,7 +170,7 @@ public sealed class DominoSession : IDisposable
             bool host=action=="host", join=action=="join", start=action=="start";
             bool create = host || join || action=="new" || string.IsNullOrEmpty(Id);
             string path = host ? "games" : join ? "games/"+room+"/join" : start ? "games/"+Id+"/start" : create ? "practice" : "games/"+Id+(action==null ? "" : "/move");
-            var data = new JObject { ["mode"]="cutthroat",["turnSeconds"]=seconds,["displayName"]="P"+user.Substring(user.Length-5),["revision"]=Revision, ["action"]=action,
+            var data = new JObject { ["mode"]="cutthroat",["turnSeconds"]=seconds,["displayName"]=DisplayName??"P"+user.Substring(user.Length-5),["revision"]=Revision, ["action"]=action,
                 ["tile"]=tile==null ? JValue.CreateNull() : (JToken)new JArray(tile.left,tile.right),
                 ["end"]=left ? "left" : "right" };
             using (var req = new HttpRequestMessage(create || action!=null ? HttpMethod.Post : HttpMethod.Get,
@@ -132,6 +181,10 @@ public sealed class DominoSession : IDisposable
                 using (var response = await http.SendAsync(req))
                 {
                     if (disposed) return;
+                    if ((int)response.StatusCode==401 && SignedIn) {
+                        Expired=true;
+                        throw new InvalidOperationException("Sign in again.");
+                    }
                     if ((int)response.StatusCode==404 && !create && action==null)
                     {
                         Id = "";
@@ -144,7 +197,12 @@ public sealed class DominoSession : IDisposable
                     var state = JObject.Parse(await response.Content.ReadAsStringAsync());
                     if (disposed) return;
                     int revision = (int)state["__v"];
-                    if (create || Revision!=revision || (string)state["status"]=="expired" && !expired)
+                    string styles="";
+                    foreach(var player in state["players"])
+                        styles+=player["theme"]+"/"+player["effect"]+";";
+                    bool styleChange=styles!=lastStyles;
+                    lastStyles=styles;
+                    if (create || Revision!=revision || styleChange || (string)state["status"]=="expired" && !expired)
                     {
                         expired=(string)state["status"]=="expired";
                         receive(state);
@@ -178,13 +236,13 @@ public sealed class DominoSession : IDisposable
         }
     }
 
-    public async Task<JObject> Finishers(string action=null,int id=0)
+    public async Task<JObject> Finishers(string action=null,int id=0,int[] seats=null,JObject quote=null)
     {
         using (var req=new HttpRequestMessage(action==null ? HttpMethod.Get : HttpMethod.Post,
             endpoint+"/api/finishers"))
         {
             if (action!=null)
-                req.Content=new StringContent(new JObject {["action"]=action,["id"]=id}.ToString(),
+                req.Content=new StringContent(new JObject {["action"]=action,["id"]=id,["seatThemes"]=seats==null?null:new JArray(seats),["quote"]=quote}.ToString(),
                     Encoding.UTF8,"application/json");
             using (var response=await http.SendAsync(req))
             {
