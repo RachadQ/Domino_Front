@@ -24,14 +24,15 @@ public sealed class CutthroatMatch
     public CutthroatMatch(JObject state)
     {
         var players = (JArray)state["players"];
-        if (!(bool)state["practice"] || players.Count!=4) throw new FormatException("Not a practice game");
+        if (players.Count!=4) throw new FormatException("Expected four seats");
+        int local=(int?)state["viewerIndex"]??0;
         Round = (int)state["roundNumber"];
-        Turn = (int)state["currentTurnIndex"];
+        Turn = ((int)state["currentTurnIndex"]+4-local)%4;
         Finished = (string)state["phase"]=="round_end";
         var seats = new Dictionary<string,int>();
         for (int i=0;i<4;i++)
         {
-            var p = players[i];
+            var p = players[(i+local)%4];
             seats.Add((string)p["userId"],i);
             Hands[i] = new List<Domino>();
             counts[i] = (int)p["count"];
@@ -39,7 +40,7 @@ public sealed class CutthroatMatch
         }
         string winner = (string)state["lastRoundWinnerUserId"];
         Winner = winner==null ? -1 : seats[winner];
-        foreach (var t in players[0]["hand"]) Hands[0].Add(new Domino((int)t["left"],(int)t["right"]));
+        foreach (var t in players[local]["hand"]) Hands[0].Add(new Domino((int)t["left"],(int)t["right"]));
         foreach (var t in state["board"])
             Board.Add(new Domino((int)t["left"],(int)t["right"],seats[(string)t["playedBy"]].ToString()));
     }

@@ -1,9 +1,9 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 // Tile faces are drawn once per table, at twice their typical display size.
 public sealed class DominoArt : System.IDisposable
 {
-    public static readonly string[] Titles = {"Ivory","Lagoon","Ember","Orchid","Midnight"};
+    public static readonly string[] Titles = {"Ivory","Lagoon","Ember","Orchid","Midnight","Jade","Crimson"};
     readonly Sprite[,,] faces = new Sprite[Titles.Length,7,7];
     public readonly Sprite Panel;
     public readonly Sprite Felt;
@@ -44,18 +44,19 @@ public sealed class DominoArt : System.IDisposable
 
     static readonly Color[] Base = {
         Ivory, new Color32(60,226,210,255), new Color32(255,116,75,255),
-        new Color32(205,154,255,255), new Color32(35,49,86,255)
+        new Color32(205,154,255,255), new Color32(35,49,86,255),
+        new Color32(11,97,72,255), new Color32(165,18,57,255)
     };
     static readonly Color[] Trim = {
         new Color32(177,130,62,255), new Color32(11,101,116,255),
         new Color32(162,57,32,255), new Color32(115,55,166,255),
-        new Color32(255,206,101,255)
+        new Color32(255,206,101,255), new Color32(164,251,194,255), new Color32(255,193,134,255)
     };
 
     public Sprite Face(int top,int bottom,int theme)
     {
         if (faces[theme,top,bottom]) return faces[theme,top,bottom];
-        Color trim = Trim[theme], pip = theme==4 ? trim : Ink;
+        Color trim = Trim[theme], pip = theme>=5 ? Ivory : theme==4 ? trim : Ink;
         var face = Draw(128,256,(x,y) => {
             float dx=x-64, dy=y-128;
             float edge = Mathf.Min(64-Mathf.Abs(dx),128-Mathf.Abs(dy));
@@ -74,6 +75,16 @@ public sealed class DominoArt : System.IDisposable
                 case 3:
                     if ((y+x)%32<2 || (y-x+128)%32<2) c=Color.Lerp(c,Color.white,.22f);
                     mark = Mathf.Max(Mathf.Abs(dx),Mathf.Abs(dy))*8;
+                    break;
+                case 5:
+                    float vein=y+.65f*x+7*Mathf.Sin(y*.083f+x*.044f);
+                    c=Color.Lerp(c,trim,.19f*Mathf.Pow(Mathf.Abs(Mathf.Sin(vein*.064f)),7));
+                    if (edge<3) c=trim;
+                    break;
+                case 6:
+                    if ((x+y)%38<2 || (256+y-x)%38<2) c=Color.Lerp(c,trim,.16f);
+                    if (edge<4 || (edge>7 && edge<9)) c=trim;
+                    mark=(Mathf.Abs(dx)+Mathf.Abs(dy))*5;
                     break;
                 case 4:
                     if (edge<3 || (edge>6 && edge<8)) c=trim;

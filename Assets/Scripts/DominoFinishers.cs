@@ -1,0 +1,215 @@
+using UnityEngine;
+using System.Collections;
+using Image = UnityEngine.UI.Image;
+
+public sealed partial class LocalDominoTable
+{
+    static readonly string[] FxNames = {"Gold Rush","Voltage","Meteor"};
+    bool finishing, showroom;
+    int landingIndex, equipped;
+    Image landingFace;
+
+    void FinishOrDraw(bool left)
+    {
+        // A blocked hand has no last-tile breakout.
+        if (!Game.Finished || Game.Winner<0 || Game.Count(Game.Winner)!=0)
+        {
+            Draw();
+            return;
+        }
+        landingIndex=left ? 0 : Game.Board.Count-1;
+        var winner=Game.Winner;
+        finishing=true;
+        landingFace=null;
+        Draw();
+        float span=Mathf.Min(360,(w-64)/3);
+        var start=winner==0 ? new Vector2(0,-h*.5f+94) : new Vector2((winner-2)*span,h*.5f-127);
+        StartCoroutine(Slam(winner==0 ? equipped : 0,start,
+            winner==0 ? "DOMINO!" : Names[winner].ToUpperInvariant()+"  WINS"));
+    }
+
+    void Preview(int style)
+    {
+        if (finishing) return;
+        finishing=true;
+        Draw();
+        Label("FINISHER PREVIEW",0,h*.5f-86,600,28,Mint,true);
+        for (int i=0;i<3;i++)
+        {
+            var sample=Box("Sample chain",(i-1.5f)*178+21.5f,34,86,172,Color.white,art.Face(i+1,i+2,themes[i+1]));
+            sample.rectTransform.localRotation=Quaternion.Euler(0,0,90);
+        }
+        landingFace=Box("Preview tile",245.5f,34,86,172,Color.white,art.Face(4,4,themes[0]));
+        landingFace.rectTransform.localRotation=Quaternion.identity;
+        StartCoroutine(Slam(style,new Vector2(0,-h*.5f+90),FxNames[style].ToUpperInvariant()));
+    }
+
+    IEnumerator Slam(int style,Vector2 start,string headline)
+    {
+        var stage=root;
+        var tile=landingFace.rectTransform;
+        var end=tile.anchoredPosition;
+        float angle=tile.localEulerAngles.z;
+        if(angle>180) angle-=360;
+        var tint=DominoImpact.Accent(style);
+        var veil=Box("Focus",0,0,w+50,h+50,Shade);
+        veil.raycastTarget=true;
+        var burst=Node("Impact",end.x,end.y,w*2,h*2).gameObject.AddComponent<DominoImpact>();
+        burst.raycastTarget=false;
+        var shadow=Box("Lift",0,0,tile.rect.width,tile.rect.height,Shade,landingFace.sprite).rectTransform;
+        tile.SetAsLastSibling();
+        float titleY=showroom ? -172 : -h*.5f+265;
+        var banner=Box("Winner",0,titleY,480,90,Dark);
+        var title=Label(headline,0,titleY,470,54,tint,true);
+        const float flight=.53f;
+        for(float clock=0;clock<2.08f;clock+=Time.deltaTime)
+        {
+            if (!stage || stage!=root) break;
+            float t=clock-flight;
+            float u=Mathf.Clamp01(clock/flight);
+            float arc=Mathf.Sin(u*Mathf.PI);
+            float punch=Mathf.Max(0,1-t*5);
+            float scale=t<0 ? 1+arc*1.18f : 1+.21f*punch*Mathf.Sin(44*t);
+            tile.anchoredPosition=Vector2.Lerp(start,end,Mathf.SmoothStep(0,1,u))
+                +Vector2.up*(arc*Mathf.Min(156,h*.18f));
+            tile.localScale=Vector3.one*scale;
+            tile.localRotation=Quaternion.Euler(0,0,angle*u-arc*14);
+            shadow.localRotation=tile.localRotation;
+            shadow.localScale=Vector3.one*(1+arc*.44f);
+            shadow.anchoredPosition=tile.anchoredPosition+new Vector2(arc*15,-4-arc*62);
+            veil.color=new Color(0,.025f,.06f,.55f*Mathf.Clamp01(Mathf.Min(clock*6,1-t*1.55f)));
+            if(t>=0) stage.anchoredPosition=new Vector2(Mathf.Sin(t*109),Mathf.Cos(t*82))*punch*10;
+            burst.Sample(style,t);
+            float pop=Mathf.Clamp01(t*6)*Mathf.Clamp01((1.48f-t)*5);
+            banner.rectTransform.localScale=title.rectTransform.localScale=Vector3.one*(pop*(1+.13f*Mathf.Sin(18*t)*Mathf.Exp(-4*t)));
+            yield return null;
+        }
+        finishing=false;
+        landingFace=null;
+        Draw();
+    }
+
+    int coins, rubies, reward=10, bonus=15, confirm=-1, walletVersion;
+    int[] prices={0,30,60};
+    bool[] owned={true,false,false};
+    bool loading, walletReady;
+    string notice;
+    RubyStore store;
+    int packAmount=60;
+
+    void ConfigureStore(Newtonsoft.Json.Linq.JObject state)
+    {
+        packAmount=(int)state["pack"]["amount"];
+        if (!Session.Secure || store!=null || Application.isEditor) return;
+        string platform=Application.platform==RuntimePlatform.Android ? "google" :
+            Application.platform==RuntimePlatform.IPhonePlayer ? "apple" : null;
+        if (platform==null || System.Array.IndexOf(state["stores"].ToObject<string[]>(),platform)<0) return;
+        store=new RubyStore(Session,platform,(string)state["account"],(string)state["pack"]["id"],
+            (message,refresh)=>{
+                if (refresh) { Wallet(); return; }
+                notice=message;
+                if ((showroom || editing>=0) && !finishing) Draw();
+            });
+        store.Connect();
+    }
+
+    void BuyRubies()
+    {
+        confirm=-1;
+        if (store?.Price==null)
+            notice="Mobile checkout requires a connected Google Play or Apple storefront.";
+        else if (!store.Busy) store.Buy();
+        Draw();
+    }
+
+    string Currency(int id) => id==2 ? "Rubies" : "Coins";
+
+    async void Wallet(string action=null,int id=0)
+    {
+        if (Session==null || loading) return;
+        var source=Session;
+        int request=++walletVersion;
+        loading=true;
+        notice=null;
+        confirm=-1;
+        if ((showroom || editing>=0) && !finishing) Draw();
+        try
+        {
+            var state=await source.Finishers(action,id);
+            if (!this || source!=Session || request!=walletVersion) return;
+            themePrices=state["themePrices"].ToObject<int[]>();
+            unlocked=state["themes"].ToObject<int[]>();
+            if (!loadedPaidThemes) { LoadThemes(); loadedPaidThemes=true; }
+            coins=(int)state["coins"];
+            rubies=(int)state["rubies"];
+            prices=state["prices"].ToObject<int[]>();
+            reward=(int)state["roundReward"];
+            bonus=(int)state["winBonus"];
+            equipped=(int)state["equipped"];
+            owned=new bool[FxNames.Length];
+            foreach (int item in state["owned"].ToObject<int[]>()) owned[item]=true;
+            walletReady=true;
+            ConfigureStore(state);
+            if (action=="buyTheme")
+            {
+                notice=DominoArt.Titles[id]+" unlocked. Select a seat to use it.";
+                previewTheme=-1;
+                if (editing>=0) { Assign(id); PlayerPrefs.SetString(ThemeKey,string.Concat(themes)); PlayerPrefs.Save(); }
+            }
+            else if(action!=null) notice=FxNames[id]+" equipped";
+        }
+        catch (System.Exception)
+        {
+            walletReady=false;
+            notice="Could not refresh inventory. Reopen FX to retry.";
+        }
+        finally
+        {
+            if (this && request==walletVersion)
+            {
+                loading=false;
+                if ((showroom || editing>=0) && !finishing) Draw();
+            }
+        }
+    }
+
+    void ShopAction(int id)
+    {
+        if (loading || Session==null || !walletReady || equipped==id) return;
+        if (owned[id]) { Wallet("equip",id); return; }
+        notice=null;
+        confirm=id;
+        Draw();
+    }
+
+    void ShowFx()
+    {
+        for(int i=0;i<FxNames.Length;i++)
+        {
+            int id=i;
+            float x=(i-1)*270;
+            var color=DominoImpact.Accent(i);
+            Box("Finish",x,24,250,365,new Color32(21,64,68,255));
+            Label(FxNames[i],x,164,246,32,color,true);
+            var sample=Node("Effect sample",x,65,1100,820).gameObject.AddComponent<DominoImpact>();
+            sample.raycastTarget=false;
+            sample.rectTransform.localScale=Vector3.one*.205f;
+            sample.Sample(i,i==0 ? .46f : i==1 ? .21f : .33f);
+            var face=Box("Preview face",x,65,38,76,Color.white,art.Face(4,4,themes[0]));
+            face.rectTransform.localRotation=Quaternion.Euler(0,0,-15);
+            Click(Box("Preview "+i,x,-35,208,54,color),()=>{confirm=-1;notice=null;Preview(id);});
+            Label("Preview",x,-35,200,25,Dark,true);
+            bool canAct=Session!=null && walletReady && !loading && equipped!=i;
+            string text=i==equipped ? "Equipped" : Session==null ? "Preview only" :
+                !walletReady ? "..." : owned[i] ? "Equip" : "Buy   "+prices[i]+" "+Currency(i);
+            if (canAct) Click(Box("Unlock "+id,x,-107,222,54,owned[i] ? Mint : Gold),()=>ShopAction(id));
+            Label(text,x,-107,220,22,canAct ? Dark : Mint,true);
+        }
+        Label(notice ?? (Session==null ? "Connect to earn Coins and unlock effects." :
+            "Coins come from play. Rubies come from store purchases only."),0,-201,848,21,Mint);
+        Click(Box("Buy Rubies",156,-279,364,64,new Color32(167,29,75,255)),BuyRubies);
+        Label(store?.Price==null ? "Ruby info" : store.Busy ? "Pending..." : packAmount+" Rubies  /  "+store.Price,
+            156,-279,352,24,Paper,true);
+        ActionButton("To table",-189,-279,()=>{showroom=false; confirm=-1; nextMove=Time.unscaledTime+.7f; Draw();});
+    }
+}
