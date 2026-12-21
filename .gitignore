@@ -58,7 +58,15 @@ sysinfo.txt
 
 # =============== Generated Meta Files ===============
 *.meta
-!Assets/**/*.meta   # keep meta inside Assets
+# Keep Unity asset IDs for the game scene, scripts and prefabs.
+!Assets/Scripts.meta
+!Assets/Scripts/**/*.meta
+!Assets/Scenes.meta
+!Assets/Scenes/**/*.meta
+!Assets/Prefab.meta
+!Assets/Prefab/**/*.meta
+!Assets/DominoPool.cs.meta
+!ProjectSettings/EditorBuildSettings.asset
 
 # =============== Ignore platform-specific ===============
 # macOS
@@ -71,3 +79,4 @@ Thumbs.db
 /Assets/Plugins/*/android/
 
 .vsconfig
+!Assets/Scripts/DominoSpriteDatabase.asset

@@ -9,6 +9,8 @@ public class ApiClient : MonoBehaviour
     [SerializeField] private string baseUrl = "http://localhost:3001"; // change when hosting
     [SerializeField] public string userId;            
 
+    public string BaseUrl => baseUrl;
+
     public void SetUserId(string newUserId)
     {
         userId = newUserId;
@@ -67,7 +69,7 @@ public class ApiClient : MonoBehaviour
         // UnityWebRequest.Put sets method + upload handler, but we override to ensure JSON
         using (var req = UnityWebRequest.Put(url, jsonBody ?? "{}"))
         {
-            req.method = "PUT"; // make sure it’s actually PUT
+            req.method = "PUT"; // make sure itï¿½s actually PUT
             req.downloadHandler = new DownloadHandlerBuffer();
             req.SetRequestHeader("Content-Type", "application/json");
             req.SetRequestHeader("X-User-Id", userId);

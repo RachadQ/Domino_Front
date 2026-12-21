@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
@@ -45,49 +45,18 @@ public class DominoGameController : MonoBehaviour
         }
 
         Instance = this;
-        DontDestroyOnLoad(gameObject);
+        var demo = tableView.GetComponent<DominoTableTest>();
+        if (demo) demo.enabled = false;
+        // The themed table owns its transport, including reconnects and offline play.
+        if (webSocketClient) webSocketClient.enabled = false;
+        tableView.enabled = false;
     }
 
     private void Start()
     {
-        if (tableView.enableLocalPlayTesting)
-        {
-            CreateOfflineGame();
-
-            tableView.currentGame = currentGame;
-            tableView.myUserId = "u1";
-
-            tableView.BuildTable();
-        }
-        /*
-        webSocketClient.OnGameReceived += HandleGameFromWS;
-        if (apiClient == null)
-            apiClient = FindObjectOfType<ApiClient>();
-
-        Debug.Log("DominoGameController started.");
-
-        // 1) Load games (for now just first one)
-        await LoadMyGames();
-
-        // 2) Connect WS
-        await ConnectWebSocket();
-
-        // 3) Join the WS room for this game
-        if (!string.IsNullOrEmpty(gameId))
-            await JoinRoom(gameId);
-
-        // 4) Poll in background as fallback
-        if (enablePolling)
-            StartPolling();
-        */
-
-        if (apiClient == null)
-        {
-            apiClient = FindObjectOfType<ApiClient>();
-        }
-
-        //subscribe to WS updates
-        webSocketClient.OnGameReceived += HandleGameFromWS;
+        var canvas = tableView.GetComponentInParent<Canvas>();
+        gameObject.AddComponent<LocalDominoTable>().Open((RectTransform)canvas.transform,
+            offlineMode ? null : apiClient.BaseUrl);
     }
 
     private void HandleGameFromWS(DominoGame game)
@@ -644,39 +613,4 @@ public class DominoGameController : MonoBehaviour
 
     }
 
-    // 1. REPLACE CreateOfflineGame:
-    public void CreateOfflineGame()
-    {
-        currentGame = new DominoGame();
-        currentGame.players = new List<DominoPlayer>();
-
-        DominoPlayer localPlayer = new DominoPlayer();
-        localPlayer.userId = "u1";
-        localPlayer.displayName = "Local Player";
-        localPlayer.hand = new PlayerHand();
-        localPlayer.hand.AddTile(new Domino(0, 1));
-        localPlayer.hand.AddTile(new Domino(0, 2));
-        localPlayer.hand.AddTile(new Domino(0, 3));
-        localPlayer.hand.AddTile(new Domino(0, 4));
-        localPlayer.hand.AddTile(new Domino(0, 5));
-        localPlayer.hand.AddTile(new Domino(0, 6));
-        localPlayer.hand.AddTile(new Domino(1, 5));
-        localPlayer.hand.AddTile(new Domino(3, 6));
-        localPlayer.hand.AddTile(new Domino(4, 6));
-        localPlayer.hand.AddTile(new Domino(2, 3));
-        localPlayer.hand.AddTile(new Domino(3, 5));
-        localPlayer.hand.AddTile(new Domino(2, 3));
-        localPlayer.hand.AddTile(new Domino(2, 3));
-        localPlayer.hand.AddTile(new Domino(2, 3));
-        localPlayer.hand.AddTile(new Domino(2, 3));
-
-        currentGame.players.Add(localPlayer);
-        currentGame.currentTurnIndex = 0;
-        currentGame.board = new LinkedList<Domino>();
-        currentGame.board.AddLast(new Domino(6, 6));
-
-        tableView.boardCenterIndex = 0; // first tile is always center
-
-        Debug.Log("Offline test game created.");
-    }
 }
