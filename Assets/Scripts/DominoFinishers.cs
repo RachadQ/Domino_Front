@@ -22,8 +22,8 @@ public sealed partial class LocalDominoTable
         finishing=true;
         landingFace=null;
         Draw();
-        float span=Mathf.Min(360,(w-64)/3);
-        var start=winner==0 ? new Vector2(0,-h*.5f+94) : new Vector2((winner-2)*span,h*.5f-127);
+        float span=Mathf.Min(460,(w-64)/(Game.Seats-1));
+        var start=winner==0 ? new Vector2(0,-h*.5f+94) : new Vector2((winner-Game.Seats*.5f)*span,h*.5f-127);
         StartCoroutine(Slam(winner==0 ? equipped : multiplayer ? seatEffects[winner] : 0,start,
             winner==0 ? "DOMINO!" : Names[winner].ToUpperInvariant()+"  WINS"));
     }

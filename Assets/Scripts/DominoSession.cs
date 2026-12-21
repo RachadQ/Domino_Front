@@ -189,7 +189,26 @@ public sealed class DominoSession : IDisposable
         }
     }
 
-    public async void Request(string action=null, Domino tile=null, bool left=false, string room=null, int seconds=86400)
+    public async Task<bool> CancelQuick()
+    {
+        if(Busy || disposed)return false;
+        Busy=true;
+        try{
+            using(var reply=await http.PostAsync(endpoint+"/api/games/"+Id+"/cancel-quick",null)){
+                if(!reply.IsSuccessStatusCode || disposed)return false;
+                Disconnect();
+                notified=Revision=-1;
+                Id="";
+                PlayerPrefs.DeleteKey(key+".game");
+                PlayerPrefs.Save();
+                return true;
+            }
+        }catch(HttpRequestException){return false;}
+        catch(TaskCanceledException){return false;}
+        finally{Busy=false;}
+    }
+
+    public async void Request(string action=null, Domino tile=null, bool left=false, string room=null, int seconds=86400,int seats=4)
     {
         if (disposed || Busy) return;
         Busy = true;
@@ -197,9 +216,9 @@ public sealed class DominoSession : IDisposable
         try
         {
             bool host=action=="host", join=action=="join", start=action=="start";
-            bool create = host || join || action=="new" || string.IsNullOrEmpty(Id);
-            string path = host ? "games" : join ? "games/"+room+"/join" : start ? "games/"+Id+"/start" : create ? "practice" : "games/"+Id+(action==null ? "" : "/move");
-            var data = new JObject { ["mode"]="cutthroat",["turnSeconds"]=seconds,["displayName"]=DisplayName??"P"+user.Substring(user.Length-5),["revision"]=Revision, ["action"]=action,
+            bool create = action=="quick" || host || join || action=="new" || string.IsNullOrEmpty(Id);
+            string path = action=="quick"?"quick":host ? "games" : join ? "games/"+room+"/join" : start ? "games/"+Id+"/start" : create ? "practice" : "games/"+Id+(action==null ? "" : "/move");
+            var data = new JObject { ["mode"]="cutthroat",["maxPlayers"]=seats,["turnSeconds"]=seconds,["displayName"]=DisplayName??"P"+user.Substring(user.Length-5),["revision"]=Revision, ["action"]=action,
                 ["tile"]=tile==null ? JValue.CreateNull() : (JToken)new JArray(tile.left,tile.right),
                 ["end"]=left ? "left" : "right" };
             using (var req = new HttpRequestMessage(create || action!=null ? HttpMethod.Post : HttpMethod.Get,
@@ -222,7 +241,7 @@ public sealed class DominoSession : IDisposable
                     }
                     if (!response.IsSuccessStatusCode)
                         throw new InvalidOperationException(join ? "Check your room code. The room may already be full or started." :
-                            start ? "Only the host can start with four players." : "Refresh to check the latest turn.");
+                            start ? "The host can start once all seats are filled." : "Refresh to check the latest turn.");
                     var state = JObject.Parse(await response.Content.ReadAsStringAsync());
                     if (disposed) return;
                     int revision = (int)state["__v"];

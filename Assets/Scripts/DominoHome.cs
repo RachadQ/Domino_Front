@@ -44,8 +44,8 @@ public sealed partial class LocalDominoTable
         Label("D O M I N O E S",-346,194,395,21,Gold,true);
         Label("Cutthroat",-346,124,404,62,Paper,true);
         bool resume=!string.IsNullOrEmpty(Session.Id) && !expired && Game?.MatchOver!=true;
-        Label(waiting?"Room  /  "+seated+" of 4 seated":multiplayer && resume?"Live table  /  Round "+Game?.Round:
-            resume?"Continue your table":"Practice or join three friends",-346,61,407,23,Mint);
+        Label(waiting?"Room  /  "+seated+" of "+capacity+" seated":multiplayer && resume?"Live table  /  Round "+Game?.Round:
+            resume?"Continue your table":"Solo, private or quick match",-346,61,407,23,Mint);
         for(int i=-1;i<=1;i++){
             var face=Box("Domino",9+66*i,130-17*i*i,88,176,Color.white,art.Face(i+5,i+5,themes[i+1]));
             face.rectTransform.localRotation=Quaternion.Euler(0,0,-24*i);
@@ -56,7 +56,7 @@ public sealed partial class LocalDominoTable
             if(resume)Session.Refresh();else Session.Request("new");
             Draw();
         });
-        HomeButton("Live rooms",-201,-13,228,teal,Paper,()=>{
+        HomeButton("Lobby",-201,-13,228,teal,Paper,()=>{
             if(loading||Session.Busy)return;
             home=false;rooms=true;Draw();
         });

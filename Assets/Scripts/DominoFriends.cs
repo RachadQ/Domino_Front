@@ -88,7 +88,7 @@ public sealed partial class LocalDominoTable
             FriendButton("Add friend",-295,227,231,()=>{addingFriend=true;friendNote=null;Draw();},true);
             FriendButton("Refresh",-66,227,178,()=>{friendNote=null;FetchFriends();Draw();});
             var group=(string)directory?["group"];
-            if(waiting || group!=null)FriendButton(waiting?"To room   "+seated+"/4":"Return to group",225,227,348,()=>{
+            if(waiting || group!=null)FriendButton(waiting?"To room   "+seated+"/"+capacity:"Return to group",225,227,348,()=>{
                 if(Session.Busy)return;
                 friendsOpen=home=false;
                 if(waiting)Session.Refresh();else Session.Request("join",room:group);
@@ -124,7 +124,7 @@ public sealed partial class LocalDominoTable
         Box("Friend "+code,0,y,826,84,new Color32(13,54,58,255));
         Label(name,-235,y+14,344,25,Paper,true);
         string info=status=="request"?"Friend request":status=="sent"?"Request sent":
-            room!=null?(invite?"Group invite":"Open table")+"   "+row["seats"]+"/4   "+
+            room!=null?(invite?"Group invite":"Open table")+"   "+row["seats"]+"/"+row["capacity"]+"   "+
                 ((int)row["seconds"]==86400?"1 day":(int)row["seconds"]==3600?"1 hour":"5 min"):code;
         Label(info,-235,y-18,344,19,invite?Gold:Mint);
         if(removing==code){
@@ -148,7 +148,7 @@ public sealed partial class LocalDominoTable
         },true);
         if(invite)FriendButton("Decline",200,y,178,()=>FetchFriends("decline",code,room));
         else if(inGroup)Label("In group",198,y,163,22,Mint,true);
-        else if(waiting && seated<4){
+        else if(waiting && seated<capacity){
             if((string)row["sentRoom"]==roomId)Label("Invited",200,y,160,22,Mint,true);
             else FriendButton("Invite",195,y,169,()=>FetchFriends("invite",code,roomId),true);
         }

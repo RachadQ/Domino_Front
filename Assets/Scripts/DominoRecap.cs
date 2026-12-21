@@ -53,7 +53,8 @@ public sealed partial class LocalDominoTable
             who.enableAutoSizing=true;
             who.fontSizeMin=15;
             string detail;
-            if(skip){
+            if(m["drawn"]!=null) detail="Drew "+m["drawn"]+" tiles";
+            else if(skip){
                 var ends=m["ends"] as JArray;
                 detail=ends==null?"Skipped  /  No match":"Skipped  /  Ends "+ends[0]+" and "+ends[1];
             }else{

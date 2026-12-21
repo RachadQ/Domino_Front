@@ -169,35 +169,75 @@ public sealed partial class LocalDominoTable : MonoBehaviour
     bool rooms, multiplayer, waiting, expired, host;
     int duration=86400, seated;
     string roomId, deadline, roster, roomHint;
+    int capacity=4;
+    bool quickRoom;
+    async void LeaveQueue()
+    {
+        var source=Session;
+        if(source.Busy)return;
+        bool left=await source.CancelQuick();
+        if(!this || Session!=source)return;
+        if(!left){source.Refresh();return;}
+        roomId=null;Game=null;
+        quickRoom=waiting=multiplayer=false;
+        rooms=true;Draw();
+    }
+
     void Rooms()
     {
-        Label(Session.DisplayName??"Guest",-150,309,510,32,Gold,true);
-        ActionButton(Session.SignedIn?"Sign out":"Sign in",212,309,SwitchPlayer);
-        if (multiplayer)
-        {
-            Label(expired ? "Turn expired  /  Table closed" : waiting ? seated+" of 4 seated" : "Your live room",0,237,850,30,Paper,true);
-            Label(roomId,0,180,850,26,Mint);
-            Label(roster,0,129,850,24,Paper);
-            ActionButton("Copy code",-139,60,()=>{GUIUtility.systemCopyBuffer=roomId;roomHint="Room code copied";Draw();});
-            if (waiting && host && seated==4) ActionButton("Start match",139,60,()=>Session.Request("start"));
-            else if (!waiting && !expired) ActionButton("Return",139,60,()=>{rooms=false;Draw();});
-            else Label(waiting ? host ? "Waiting for players" : "Waiting for host" : "Closed",139,60,260,23,Mint);
+        Box("Lobby trim",0,0,888,770,Brass);
+        Box("Lobby",0,0,880,762,Dark);
+        Label("C U T T H R O A T",0,338,810,22,Gold,true);
+        if(waiting){
+            Label(quickRoom?"Quick Match":"Private room",0,270,820,44,Paper,true);
+            Label(seated+" of "+capacity+" seated   /   "+(capacity==4?"Block":"Draw"),0,209,810,25,Mint);
+            for(int i=0;i<capacity;i++){
+                float x=(i-(capacity-1)*.5f)*195;
+                Box("Seat "+i,x,80,176,182,new Color32(19,65,69,255));
+                if(i<seated)Box("Player "+i,x,102,48,96,Color.white,art.Back(themes[i]));
+                else Label("+",x,102,154,48,Mint);
+                Label(i<seated?Names[i]:"Waiting",x,21,169,22,i<seated?Paper:Mint,true);
+            }
+            if(quickRoom){
+                Label("Starts automatically with four people. No bots.",0,-96,810,26,Paper);
+                Label("5 minutes per turn",0,-145,810,22,Mint);
+                ActionButton("Leave queue",0,-269,LeaveQueue);
+                return;
+            }
+            Label(roomId,0,-64,815,24,Mint);
+            ActionButton("Copy code",-143,-135,()=>{GUIUtility.systemCopyBuffer=roomId;roomHint="Room code copied";Draw();});
+            ActionButton("Invite friends",143,-135,OpenFriends);
+            Label(roomHint??(host?"Start once every seat is filled.":"Waiting for the host."),0,-201,814,22,Mint);
+            ActionButton("Home",-143,-281,GoHome);
+            if(host && seated==capacity)ActionButton("Start match",143,-281,()=>Session.Request("start"));
+            return;
         }
-        else Label("Share your room code with three friends. No bots.",0,165,870,28,Paper);
-        Label(roomHint??"Copy a room code before joining",0,-10,860,23,Mint);
-        ActionButton("Join copied",-139,-78,()=>{
-            string id=GUIUtility.systemCopyBuffer?.Trim()??"";
-            if (!System.Text.RegularExpressions.Regex.IsMatch(id,"^[0-9a-fA-F]{24}$")) {roomHint="Copy a valid room code first";Draw();return;}
-            Session.Request("join",room:id.ToLowerInvariant());
-        });
-        ActionButton(waiting?"Invite friends":"Friends",139,-78,OpenFriends);
-        Label("New room   /   Time per turn",0,-151,850,24,Paper);
-        ActionButton(duration==86400 ? "1 day" : duration==3600 ? "1 hour" : "5 minutes",-139,-212,()=>{
+        Label("Game lobby",0,280,790,44,Paper,true);
+        HomeButton("Quick Match   /   4 players",0,201,720,Gold,Dark,()=>Session.Request("quick"));
+        Label("First available table   /   5 minutes per turn   /   No bots",0,143,844,21,Mint);
+        Label("Draw until a tile fits or the stock runs out",0,83,832,24,Paper,true);
+        for(int n=1;n<=3;n++){
+            int size=n;
+            float x=(n-2)*262;
+            ActionButton(n==1?"Solo":n+" players",x,16,()=>{
+                if(size==1) Session.Request("new",seats:2);
+                else Session.Request("host",seconds:duration,seats:size);
+            });
+            Label(n==1?"vs computer":n==2?"14 in stock":"7 in stock",x,-40,250,21,Mint);
+        }
+        Label("Private rooms   /   Time per turn",0,-104,812,22,Paper);
+        ActionButton(duration==86400?"1 day":duration==3600?"1 hour":"5 minutes",-135,-167,()=>{
             duration=duration==86400?3600:duration==3600?300:86400;Draw();
         });
-        ActionButton("Host room",139,-212,()=>Session.Request("host",seconds:duration));
-        ActionButton("Home",-139,-319,GoHome);
-        ActionButton("Practice",139,-319,()=>Session.Request("new"));
+        ActionButton("4 player block",135,-167,()=>Session.Request("host",seconds:duration));
+        Label(roomHint??(expired?"Previous turn expired":"Copy a friend’s room code to join."),0,-229,844,22,Mint);
+        ActionButton("Home",-260,-305,GoHome);
+        ActionButton("Join copied",0,-305,()=>{
+            string id=GUIUtility.systemCopyBuffer?.Trim()??"";
+            if(!System.Text.RegularExpressions.Regex.IsMatch(id,"^[0-9a-fA-F]{24}$")){roomHint="Copy a valid room code first.";Draw();return;}
+            Session.Request("join",room:id.ToLowerInvariant());
+        });
+        ActionButton("Friends",260,-305,OpenFriends);
     }
 
     void ApplyServer(Newtonsoft.Json.Linq.JObject state)
@@ -218,6 +258,8 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         var players=(Newtonsoft.Json.Linq.JArray)state["players"];
         int local=(int?)state["viewerIndex"]??0;
         seated=players.Count;
+        capacity=(int?)state["maxPlayers"]??4;
+        quickRoom=(bool?)state["quick"]??false;
         host=local==0;
         roster="";
         for(int i=0;i<seated;i++){
@@ -245,7 +287,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         if (last!=null && (int)last["roundNumber"]==Game.Round)
         {
             var t = last["tile"] as Newtonsoft.Json.Linq.JObject;
-            recent = Names[((int)last["turnIndex"]+4-local)%4] + (t?["left"]==null ? " passed" :
+            recent = Names[((int)last["turnIndex"]+seated-local)%seated] + (last["drawn"]!=null ? " drew "+last["drawn"] : t?["left"]==null ? " passed" :
                 " played "+t["left"]+" : "+t["right"]);
         }
         nextMove = Time.unscaledTime+.65f;
@@ -343,7 +385,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
     {
         if (!Game.Finished) return;
         if (multiplayer && Game.MatchOver) { rooms=true;Draw();return; }
-        if (Session!=null) { Session.Request(Game.MatchOver ? "new" : "deal"); return; }
+        if (Session!=null) { Session.Request(Game.MatchOver ? "new" : "deal",seats:Game.Seats); return; }
         if (Game.MatchOver) Game = new CutthroatMatch();
         else Game.Deal();
         recent = "";
@@ -445,7 +487,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         Label(Session==null ? "OFFLINE" : multiplayer ? (Session.Live ? "LIVE" : "SYNC")+"  "+deadline : "PRACTICE",
             203-w/2,top-57,270,18,Mint,true);
         Box("Trim",0,top-77,w+60,2,Gold);
-        Label("Round " + Game.Round+"   /   First to 6",24,top-38,280,24,Mint);
+        Label(Game.Seats<4?"R"+Game.Round+"  /  Stock "+Game.Stock:"Round " + Game.Round+"   /   First to 6",24,top-38,280,24,Mint);
         Click(Box("FX",w/2-234,top-38,90,54,Mint),()=>{
             if (Session?.Busy==true || loading) return;
             showroom=true; notice=null; Draw(); Wallet();
@@ -453,10 +495,10 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         Label("FX",w/2-234,top-38,88,26,Dark,true);
         Click(Box("Shop",w/2-102,top-38,150,54,Gold),()=>{ if (Session?.Busy==true) return; editing=0; notice=null; Draw(); Wallet(); });
         Label("Shop",w/2-102,top-38,150,26,Dark,true);
-        float span = Mathf.Min(360,(w-64)/3);
-        for (int i=1;i<4;i++)
+        float span = Mathf.Min(460,(w-64)/(Game.Seats-1));
+        for (int i=1;i<Game.Seats;i++)
         {
-            float x = (i-2)*span;
+            float x = (i-Game.Seats*.5f)*span;
             bool active = !Game.Finished && Game.Turn == i;
             int count=Game.Count(i);
             Box("Seat "+i,x,top-155,span-14,136,active ? Gold : Dark);
@@ -464,7 +506,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
             title.enableAutoSizing=true;
             title.fontSizeMin=14;
             Label(Score(i)+"   /   "+count+(count==1 ? " tile" : " tiles"),x,top-132,span-26,19,active ? Dark : Mint);
-            float width=Mathf.Min(34,(span-44)/7-4);
+            float width=Mathf.Min(34,(span-44)/Mathf.Max(7,count)-4);
             for(int j=0;j<count;j++)
             {
                 float tileX=x+(j-(count-1)*.5f)*(width+4);
@@ -477,23 +519,24 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         Box("Rack",0,bottom+108,w+60,216,Dark);
         Box("Rail",0,bottom+216,w+60,3,Gold);
         Label((Session?.DisplayName??"YOU")+"    /    "+DominoArt.Titles[themes[0]]+"    /    "+Score(0),0,bottom+197,560,22,Gold,true);
-        float unit = Mathf.Min(74,(w-100)/8);
+        float step=Mathf.Min(94,(w-54)/Mathf.Max(1,Game.Hands[0].Count));
+        float unit=Mathf.Min(74,step-6);
         var hand = Game.Hands[0];
         for (int i=0;i<hand.Count;i++)
         {
             Domino t = hand[i];
             bool legal = !Game.Finished && Game.Turn == 0 && (Game.Fits(t,true) || Game.Fits(t,false));
-            float x = (i-(hand.Count-1)*.5f)*(unit+20);
+            float x = (i-(hand.Count-1)*.5f)*step;
             float y = bottom+87+(t==selected ? 10 : legal ? 7 : 0);
             if (t==selected && movingToDragLayer){
                 Box("Empty slot",x,y,unit,unit*2,Shade);
                 continue;
             }
-            if (legal) Box("Legal move",x,y,unit+12,unit*2+12,t==selected ? Mint : Gold);
+            if (legal) Box("Legal move",x,y,Mathf.Min(step-2,unit+12),unit*2+12,t==selected ? Mint : Gold);
             var face = Box("Hand "+t,x,y,unit,unit*2,legal || Game.Turn!=0 ? Color.white : new Color(.72f,.72f,.72f,1),art.Face(t.left,t.right,themes[0]));
             if (legal)
             {
-                Box("Move marker",x,bottom+7,42,7,t==selected ? Mint : Gold);
+                Box("Move marker",x,bottom+7,Mathf.Min(42,unit),7,t==selected ? Mint : Gold);
                 BindHand(face,t);
             }
         }
@@ -520,7 +563,8 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         else if (Game.Turn == 0 && !Game.CanPlay(0))
         {
             Label("No matching tile",-135,bar,360,30,Paper);
-            ActionButton("Pass",145,bar,()=>Play(null,false));
+            if(Game.Stock>0)ActionButton("Draw",145,bar,()=>Session.Request("draw"));
+            else ActionButton("Pass",145,bar,()=>Play(null,false));
         }
         else
         {
@@ -536,7 +580,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         if (n==0)
         {
             if(selected!=null) Target(0,center,true,0,0,true);
-            else Label(Game.Winner<0 ? "Double six opens" : Names[Game.Turn]+" to open",0,center,w-50,44,Paper,true);
+            else Label(Game.Winner<0 ? Game.OpeningLeft+" | "+Game.OpeningRight+" opens" : Names[Game.Turn]+" to open",0,center,w-50,44,Paper,true);
             return;
         }
         // Measure in tile widths. Each bend connects the outer pips of two rows.

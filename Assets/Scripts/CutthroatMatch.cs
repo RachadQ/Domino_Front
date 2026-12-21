@@ -9,6 +9,10 @@ public sealed class CutthroatMatch
     public readonly List<Domino>[] Hands = new List<Domino>[4];
     public readonly List<Domino> Board = new List<Domino>();
     public readonly int[] Wins = new int[4];
+    public int Seats {get;private set;}=4;
+    public int Stock {get;private set;}
+    public int OpeningLeft {get;private set;}=6;
+    public int OpeningRight {get;private set;}=6;
     public int Turn { get; private set; }
     public int Round { get; private set; }
     public bool Finished { get; private set; }
@@ -24,15 +28,19 @@ public sealed class CutthroatMatch
     public CutthroatMatch(JObject state)
     {
         var players = (JArray)state["players"];
-        if (players.Count!=4) throw new FormatException("Expected four seats");
+        Seats=players.Count;
+        if(Seats<2 || Seats>4)throw new FormatException("Expected two to four seats");
+        Stock=(int?)state["stockCount"]??0;
+        OpeningLeft=(int?)state["openingLeft"]??6;
+        OpeningRight=(int?)state["openingRight"]??6;
         int local=(int?)state["viewerIndex"]??0;
         Round = (int)state["roundNumber"];
-        Turn = ((int)state["currentTurnIndex"]+4-local)%4;
+        Turn = ((int)state["currentTurnIndex"]+Seats-local)%Seats;
         Finished = (string)state["phase"]=="round_end";
         var seats = new Dictionary<string,int>();
-        for (int i=0;i<4;i++)
+        for (int i=0;i<Seats;i++)
         {
-            var p = players[(i+local)%4];
+            var p = players[(i+local)%Seats];
             seats.Add((string)p["userId"],i);
             Hands[i] = new List<Domino>();
             counts[i] = (int)p["count"];
@@ -76,7 +84,7 @@ public sealed class CutthroatMatch
     public bool Fits(Domino tile, bool left)
     {
         if (Finished || tile == null) return false;
-        if (Board.Count == 0) return Winner >= 0 || (tile.left == 6 && tile.right == 6);
+        if (Board.Count == 0) return Winner >= 0 || (tile.left == OpeningLeft && tile.right == OpeningRight);
         return tile.Contains(left ? Left : Right);
     }
 
