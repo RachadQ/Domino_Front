@@ -7,4 +7,4 @@
 - `DominoRecap.cs` displays missed plays and highlights forced skips. `DominoSession.MarkSeen` acknowledges the displayed snapshot.
 - `DominoPlacement.cs` binds rack clicks and drags, draws legal targets and validates placement before calling Play.
 - `DominoFriends.cs` manages friend codes, requests, invites and group navigation. `DominoSession.Friends` calls the authenticated Friends API.
-- LocalDominoTable.cs renders the lobby, stock and seat counts. DominoSession.cs joins and cancels Quick Match. CutthroatMatch.cs rotates two to four seats.
+- LocalDominoTable.cs renders the lobby, Blitz countdown, stock and seat counts. DominoSession.cs joins and cancels Quick Match. CutthroatMatch.cs rotates two to four seats.
