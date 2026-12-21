@@ -16,6 +16,7 @@ public sealed class DominoSession : IDisposable
     readonly string endpoint;
     string key, user, authToken, lastStyles;
     public string DisplayName {get; private set;}
+    public JArray Recaps {get; private set;}=new JArray();
     public bool SignedIn => authToken!=null;
     public bool Expired {get;private set;}
     readonly Action<JObject> receive;
@@ -91,6 +92,7 @@ public sealed class DominoSession : IDisposable
             if(string.IsNullOrEmpty((string)result["token"]))throw new InvalidOperationException("Sign in again.");
             authToken=(string)result["token"];
             user=(string)result["player"]["id"];
+            Recaps=result["recaps"] as JArray??new JArray();
             DisplayName=(string)result["player"]["displayName"];
             key+="."+user;
             Id=(string)result["gameId"]??"";
@@ -110,6 +112,33 @@ public sealed class DominoSession : IDisposable
             var result=JObject.Parse(await response.Content.ReadAsStringAsync());
             if(!response.IsSuccessStatusCode)throw new InvalidOperationException((string)result["error"]);
             return (string)result["message"];
+        }
+    }
+
+    public async Task<bool> MarkSeen(JObject snapshot)
+    {
+        try{
+            var data=new JObject{["through"]=(int)snapshot["through"]};
+            using(var body=new StringContent(data.ToString(),Encoding.UTF8,"application/json"))
+            using(var reply=await http.PostAsync(endpoint+"/api/games/"+(string)snapshot["gameId"]+"/seen",body))
+                return reply.IsSuccessStatusCode;
+        }
+        catch(Exception){return false;}
+    }
+
+    public async Task<JObject> Friends(string action,string code,string room)
+    {
+        if(!SignedIn)throw new InvalidOperationException("Sign in to use Friends.");
+        using(var req=new HttpRequestMessage(action==null?HttpMethod.Get:HttpMethod.Post,endpoint+"/api/friends")){
+            if(action!=null)req.Content=new StringContent(new JObject{
+                ["action"]=action,["code"]=code,["room"]=room
+            }.ToString(Formatting.None),Encoding.UTF8,"application/json");
+            using(var res=await http.SendAsync(req)){
+                if((int)res.StatusCode==401)throw new InvalidOperationException("Sign in again to use Friends.");
+                var state=JObject.Parse(await res.Content.ReadAsStringAsync());
+                if(!res.IsSuccessStatusCode)throw new InvalidOperationException((string)state["error"]??"Unable to update friends.");
+                return state;
+            }
         }
     }
 

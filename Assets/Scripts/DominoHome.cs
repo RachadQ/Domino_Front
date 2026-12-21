@@ -50,17 +50,18 @@ public sealed partial class LocalDominoTable
             var face=Box("Domino",9+66*i,130-17*i*i,88,176,Color.white,art.Face(i+5,i+5,themes[i+1]));
             face.rectTransform.localRotation=Quaternion.Euler(0,0,-24*i);
         }
-        HomeButton(resume?"Resume":"Practice",-367,-13,340,Gold,Dark,()=>{
+        HomeButton(resume?"Resume":"Practice",-443,-13,218,Gold,Dark,()=>{
             if(loading||Session.Busy)return;
             home=false;
             if(resume)Session.Refresh();else Session.Request("new");
             Draw();
         });
-        HomeButton("Live rooms",-5,-13,315,teal,Paper,()=>{
+        HomeButton("Live rooms",-201,-13,228,teal,Paper,()=>{
             if(loading||Session.Busy)return;
             home=false;rooms=true;Draw();
         });
 
+        HomeButton(alerts>0?"Friends ("+alerts+")":"Friends",41,-13,220,alerts>0?Gold:teal,alerts>0?Dark:Paper,OpenFriends);
         Box("Shop trim",386,92,380,350,Brass);
         Box("Shop panel",386,92,372,342,Oak);
         if(!merchantPortrait)merchantPortrait=Resources.Load<Texture2D>("DominoMerchant");

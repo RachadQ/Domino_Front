@@ -185,11 +185,12 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         }
         else Label("Share your room code with three friends. No bots.",0,165,870,28,Paper);
         Label(roomHint??"Copy a room code before joining",0,-10,860,23,Mint);
-        ActionButton("Join copied",0,-78,()=>{
+        ActionButton("Join copied",-139,-78,()=>{
             string id=GUIUtility.systemCopyBuffer?.Trim()??"";
             if (!System.Text.RegularExpressions.Regex.IsMatch(id,"^[0-9a-fA-F]{24}$")) {roomHint="Copy a valid room code first";Draw();return;}
             Session.Request("join",room:id.ToLowerInvariant());
         });
+        ActionButton(waiting?"Invite friends":"Friends",139,-78,OpenFriends);
         Label("New room   /   Time per turn",0,-151,850,24,Paper);
         ActionButton(duration==86400 ? "1 day" : duration==3600 ? "1 hour" : "5 minutes",-139,-212,()=>{
             duration=duration==86400?3600:duration==3600?300:86400;Draw();
@@ -208,7 +209,12 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         multiplayer=!(bool)state["practice"];
         waiting=(string)state["status"]=="waiting";
         expired=(string)state["status"]=="expired";
-        if (changed) { rooms=false; roomHint=null; }
+        if (changed) {
+            rooms=false;roomHint=null;
+            friendsOpen=inviteAfterHost && waiting;
+            inviteAfterHost=false;
+            if(friendsOpen){friendNote=null;nextFriends=0;}
+        }
         var players=(Newtonsoft.Json.Linq.JArray)state["players"];
         int local=(int?)state["viewerIndex"]??0;
         seated=players.Count;
@@ -224,6 +230,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
             roster+=(i==0?"":"    /    ")+Names[i];
         }
         error=null;
+        if(!sameTurn && multiplayer)CheckMoves(state,changed || Session.Revision<0);
         if(waiting || expired){Game=null;Draw();return;}
         deadline=state["turnDeadline"]==null?"":state["turnDeadline"].ToObject<System.DateTime>().ToLocalTime().ToString("MMM d HH:mm");
         if(sameTurn && Game!=null) { Draw();return; }
@@ -242,7 +249,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
                 " played "+t["left"]+" : "+t["right"]);
         }
         nextMove = Time.unscaledTime+.65f;
-        if (playing && !rooms && last!=null && editing<0 && !showroom) FinishOrDraw((string)last["side"]=="left");
+        if (playing && !HasRecap && !rooms && last!=null && editing<0 && !showroom) FinishOrDraw((string)last["side"]=="left");
         else Draw();
     }
 
@@ -297,7 +304,8 @@ public sealed partial class LocalDominoTable : MonoBehaviour
 #endif
         if (finishing) return;
         if (lastSize != canvas.rect.size) Draw();
-        if(accountScreen || submitting)return;
+        if(accountScreen || submitting || HasRecap)return;
+        FriendsTick();
         if(home){
             if(!loading && !showroom && editing<0 && resetTime>0 && Time.realtimeSinceStartupAsDouble>=resetTime){
                 resetTime=0;Wallet();
@@ -329,19 +337,6 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         selected = null;
         nextMove = Time.unscaledTime + 1.05f;
         FinishOrDraw(left);
-    }
-
-    void Choose(Domino t)
-    {
-        if (Game.Turn != 0 || Game.Finished || Session?.Busy==true) return;
-        bool left = Game.Fits(t,true), right = Game.Fits(t,false);
-        if (!left && !right) return;
-        if (left && right && Game.Board.Count > 0)
-        {
-            selected = selected == t ? null : t;
-            Draw();
-        }
-        else Play(t,left);
     }
 
     void Continue()
@@ -406,6 +401,8 @@ public sealed partial class LocalDominoTable : MonoBehaviour
 
     void Draw()
     {
+        if(dragFace && !movingToDragLayer){ dragFace=null; selected=null; }
+        destinations.Clear();
         counter=null;
         lastSize = canvas.rect.size;
         if (lastSize.x<=0 || lastSize.y<=0) return;
@@ -420,6 +417,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         var felt = Box("Felt",0,0,w,h,Color.white,art.Felt);
         felt.raycastTarget = true;
         if(accountScreen){AccountScreen();return;}
+        if(HasRecap){DrawRecap();return;}
         if (error!=null)
         {
             Label(Session?.Recovering==true ? "Reconnecting to server..." : error,0,65,w-60,30,Paper,true);
@@ -428,6 +426,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
             ActionButton("Play offline",135,-25,Offline);
             return;
         }
+        if(friendsOpen){FriendsScreen();return;}
         if(home){
             if(!finishing){
                 if(showroom || editing>=0) Merchant(); else HomeScreen();
@@ -483,15 +482,19 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         for (int i=0;i<hand.Count;i++)
         {
             Domino t = hand[i];
-            bool legal = Game.Turn == 0 && (Game.Fits(t,true) || Game.Fits(t,false));
+            bool legal = !Game.Finished && Game.Turn == 0 && (Game.Fits(t,true) || Game.Fits(t,false));
             float x = (i-(hand.Count-1)*.5f)*(unit+20);
             float y = bottom+87+(t==selected ? 10 : legal ? 7 : 0);
+            if (t==selected && movingToDragLayer){
+                Box("Empty slot",x,y,unit,unit*2,Shade);
+                continue;
+            }
             if (legal) Box("Legal move",x,y,unit+12,unit*2+12,t==selected ? Mint : Gold);
             var face = Box("Hand "+t,x,y,unit,unit*2,legal || Game.Turn!=0 ? Color.white : new Color(.72f,.72f,.72f,1),art.Face(t.left,t.right,themes[0]));
             if (legal)
             {
                 Box("Move marker",x,bottom+7,42,7,t==selected ? Mint : Gold);
-                Click(face,()=>Choose(t));
+                BindHand(face,t);
             }
         }
 
@@ -510,8 +513,9 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         }
         else if (selected!=null)
         {
-            ActionButton("Play left  "+Game.Left,-135,bar,()=>Play(selected,true));
-            ActionButton("Play right  "+Game.Right,135,bar,()=>Play(selected,false));
+            Label(Game.Board.Count==0 ? "Place the tile in the glowing center" :
+                destinations.Count==1 ? "Place on the glowing end" : "Choose a glowing end",
+                0,bar,w-40,29,Mint,true);
         }
         else if (Game.Turn == 0 && !Game.CanPlay(0))
         {
@@ -520,7 +524,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         }
         else
         {
-            string hint = Game.Turn == 0 ? "Your turn  /  Tap a highlighted tile" : Names[Game.Turn]+(multiplayer ? " to play" : " is thinking...");
+            string hint = Game.Turn == 0 ? "Your turn  /  Tap or drag a highlighted tile" : Names[Game.Turn]+(multiplayer ? " to play" : " is thinking...");
             Label(hint,0,bar+9,w-40,30,Paper,true);
             Label(recent,0,bar-24,w-40,22,Mint);
         }
@@ -531,7 +535,8 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         int n = Game.Board.Count;
         if (n==0)
         {
-            Label(Game.Winner<0 ? "Double six opens" : Names[Game.Turn]+" to open",0,center,w-50,44,Paper,true);
+            if(selected!=null) Target(0,center,true,0,0,true);
+            else Label(Game.Winner<0 ? "Double six opens" : Names[Game.Turn]+" to open",0,center,w-50,44,Paper,true);
             return;
         }
         // Measure in tile widths. Each bend connects the outer pips of two rows.
@@ -592,15 +597,9 @@ public sealed partial class LocalDominoTable : MonoBehaviour
                 landingFace=face;
                 shadow.enabled=false;
             }
-            if (i==0) EndBadge(x-reach-39,y,true);
-            if (i==n-1) EndBadge(x+(reverse ? -1 : 1)*(reach+39),y,false);
+            if (i==0) Target(x-reach-39,y,true,-1,n==1?reach:Mathf.Min(reach,s));
+            if (i==n-1) Target(x+(reverse ? -1 : 1)*(reach+39),y,false,reverse?-1:1,n==1?reach:Mathf.Min(reach,s));
         }
     }
 
-    void EndBadge(float x,float y,bool left)
-    {
-        var badge = Box(left ? "Left end" : "Right end",x,y,60,46,selected==null ? Dark : Gold);
-        Label((left ? "L " : "R ")+(left ? Game.Left : Game.Right),x,y,60,22,selected==null ? Gold : Dark,true);
-        if (selected!=null) Click(badge,()=>Play(selected,left));
-    }
 }

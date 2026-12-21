@@ -4,3 +4,6 @@
 - `DominoSession.cs` handles HTTP, WebSocket notifications and reconnection. `CutthroatMatch.cs` maps seats and evaluates playable tiles.
 - `DominoArt.cs` provides tile faces and cached theme backs. Opponent racks use only public counts and theme IDs. `DominoMerchantShop.cs` and `DominoFinishers.cs` handle previews and purchases. `DominoImpact.cs` renders effects. `RubyStore.cs` connects to mobile stores.
 - When present, `DominoAccount.cs` and `DominoHome.cs` extend the same table component with sign-in, recovery and daily claims.
+- `DominoRecap.cs` displays missed plays and highlights forced skips. `DominoSession.MarkSeen` acknowledges the displayed snapshot.
+- `DominoPlacement.cs` binds rack clicks and drags, draws legal targets and validates placement before calling Play.
+- `DominoFriends.cs` manages friend codes, requests, invites and group navigation. `DominoSession.Friends` calls the authenticated Friends API.

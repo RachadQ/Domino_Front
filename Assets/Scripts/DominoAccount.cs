@@ -130,6 +130,10 @@ public sealed partial class LocalDominoTable
 
     void BeginAccount()
     {
+        friendsOpen=addingFriend=fetchingFriends=inviteAfterHost=false;
+        enteredCode="";
+        nextFriends=alerts=0;
+        directory=null;
         home=claimed=false;
         schedule=null;
         resetTime=0;

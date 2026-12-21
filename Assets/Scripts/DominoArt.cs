@@ -7,11 +7,17 @@ public sealed class DominoArt : System.IDisposable
     readonly Sprite[,,] faces = new Sprite[Titles.Length,7,7];
     public readonly Sprite Panel;
     public readonly Sprite Felt;
+    public readonly Sprite Glow;
     static readonly Color Ink = new Color32(23,38,46,255);
     static readonly Color Ivory = new Color32(255,249,226,255);
 
     public DominoArt()
     {
+        Glow = Draw(128,128,(x,y)=>{
+            float r=new Vector2(x-64,y-64).magnitude/64;
+            float a=Mathf.Clamp01((1-r)*1.95f);
+            return new Color(1,1,1,a*a);
+        });
         Panel = Draw(48,48,(x,y) => Rounded(Color.white,x,y,48,48,19),20);
         Felt = Draw(512,512,(x,y) => {
             float d = new Vector2(x-256,y-256).magnitude/350f;
@@ -155,6 +161,7 @@ public sealed class DominoArt : System.IDisposable
         foreach (var s in faces) Release(s);
         foreach (var s in backs) Release(s);
         Release(Panel);
+        Release(Glow);
         Release(Felt);
     }
 }
