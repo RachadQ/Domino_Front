@@ -25,6 +25,7 @@ public sealed partial class LocalDominoTable
             var result=await source.Friends(action,code,room);
             if(!this || source!=Session)return;
             bool changed=!JToken.DeepEquals(result,directory);
+            if(changed)FriendNotice(directory,result);
             directory=result;
             alerts=0;
             foreach(var row in directory["entries"])

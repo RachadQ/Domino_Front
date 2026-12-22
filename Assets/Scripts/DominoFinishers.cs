@@ -166,6 +166,7 @@ public sealed partial class LocalDominoTable
     {
         if (Session==null || loading) return;
         var source=Session;
+        long priorDay=schedule==null?0:dailyResetAt;
         var previous=(int[])savedSeats.Clone();
         int request=++walletVersion;
         loading=true;
@@ -208,6 +209,7 @@ public sealed partial class LocalDominoTable
             foreach (int item in state["owned"].ToObject<int[]>()) owned[item]=true;
             walletReady=true;
             ConfigureStore(state);
+            DailyNotice(action,priorDay);
             if (action=="buyTheme")
             {
                 notice=DominoArt.Titles[id]+" unlocked. Select a seat to use it.";
@@ -221,6 +223,7 @@ public sealed partial class LocalDominoTable
         catch (System.Exception)
         {
             walletReady=false;
+            if(action=="daily" && !dailyPopup)ShowToast("Reward unconfirmed   /   Retry on Home",false);
             if(action=="themes") {
                 previous.CopyTo(practiceSeats,0);
                 for(int i=0;i<(multiplayer?1:4);i++)themes[i]=previous[i];

@@ -363,7 +363,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         BeginAccount();
     }
 
-    void OnDestroy() { CloseChat(); store?.Dispose(); Session?.Dispose(); art?.Dispose(); }
+    void OnDestroy() { ClearToast(); CloseChat(); store?.Dispose(); Session?.Dispose(); art?.Dispose(); }
 
     void Update()
     {

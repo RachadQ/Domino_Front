@@ -12,3 +12,4 @@
 - DominoHome.DailyPopup (LocalDominoTable) offers the first daily claim on Home. DominoSession.ShouldShowDaily checks the account and server reset period. DominoFinishers.Wallet refreshes claim state.
 - DominoProfile.cs renders the Home profile header and settings screen. DominoSession stores the avatar and animation and reminder preferences per local profile.
 - DominoFinishers.cs pairs PlaceTile and Slam under one equipped effect ID. DominoDrop.cs draws the aircraft, jumper and elemental trails.
+- DominoToasts.cs displays non-blocking turn alerts, daily claim and reset notices, and incoming friend requests and room invites.
