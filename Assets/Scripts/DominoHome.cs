@@ -41,8 +41,8 @@ public sealed partial class LocalDominoTable
 
         Box("Play trim",-201,92,750,350,Brass);
         Box("Play panel",-201,92,742,342,Dark);
-        Label("D O M I N O E S",-346,194,395,21,Gold,true);
-        Label("Cutthroat",-346,124,404,62,Paper,true);
+        Label("Dominos",-346,194,395,32,Gold,true);
+        Label("Cut-Throat",-346,124,404,60,Paper,true);
         bool resume=!string.IsNullOrEmpty(Session.Id) && !expired && Game?.MatchOver!=true;
         Label(waiting?"Room  /  "+seated+" of "+capacity+" seated":multiplayer && resume?"Live table  /  Round "+Game?.Round:
             resume?"Continue your table":"Solo, private or quick match",-346,61,407,23,Mint);

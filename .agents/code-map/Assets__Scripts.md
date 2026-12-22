@@ -8,3 +8,4 @@
 - `DominoPlacement.cs` binds rack clicks and drags, draws legal targets and validates placement before calling Play.
 - `DominoFriends.cs` manages friend codes, requests, invites and group navigation. `DominoSession.Friends` calls the authenticated Friends API.
 - LocalDominoTable.cs renders the lobby, Blitz countdown, stock and seat counts. DominoSession.cs joins and cancels Quick Match. CutthroatMatch.cs rotates two to four seats.
+- DominoChat.cs renders room chat in the lobby and at the table. DominoSession.RoomChat reads and sends messages.

@@ -81,10 +81,18 @@ public sealed class DominoSession : IDisposable
     public async Task SignIn(bool register,string email,string password,string displayName)
     {
         if (!Secure && !new Uri(endpoint).IsLoopback) throw new InvalidOperationException("Sign-in requires HTTPS.");
+        var route=register?"register":"login";
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        var target=new Uri(endpoint);
+        Debug.Log($"[Domino Auth] POST {target.Scheme}://{target.Host}:{target.Port}/api/auth/{route}");
+#endif
         var credentials=new JObject { ["email"]=email,["password"]=password,["displayName"]=displayName };
         using(var form=new StringContent(credentials.ToString(Formatting.None),Encoding.UTF8,"application/json"))
-        using(var res=await http.PostAsync(endpoint+"/api/auth/"+(register?"register":"login"),form))
+        using(var res=await http.PostAsync(endpoint+"/api/auth/"+route,form))
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Debug.Log($"[Domino Auth] {route} HTTP {(int)res.StatusCode} ({res.StatusCode})");
+#endif
             if(disposed) return;
             var result=JObject.Parse(await res.Content.ReadAsStringAsync());
             if(!res.IsSuccessStatusCode) throw new InvalidOperationException((string)result["error"]??"Sign-in failed");
@@ -309,6 +317,16 @@ public sealed class DominoSession : IDisposable
         {
             response.EnsureSuccessStatusCode();
             return (bool)JObject.Parse(await response.Content.ReadAsStringAsync())["verified"];
+        }
+    }
+
+    public async Task<JArray> RoomChat(string room,string text=null)
+    {
+        string url=endpoint+"/api/games/"+room+"/chat";
+        using(var body=text==null?null:new StringContent(JsonConvert.SerializeObject(new {text}),Encoding.UTF8,"application/json"))
+        using(var response=body==null?await http.GetAsync(url):await http.PostAsync(url,body)){
+            response.EnsureSuccessStatusCode();
+            return JArray.Parse(await response.Content.ReadAsStringAsync());
         }
     }
 

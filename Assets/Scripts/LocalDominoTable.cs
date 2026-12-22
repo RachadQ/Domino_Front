@@ -205,8 +205,9 @@ public sealed partial class LocalDominoTable : MonoBehaviour
     {
         Box("Lobby trim",0,0,888,770,Brass);
         Box("Lobby",0,0,880,762,Dark);
-        Label("C U T T H R O A T",0,338,810,22,Gold,true);
+        Label(Application.productName,0,338,810,22,Gold,true);
         if(waiting){
+            ChatButton(325,330);
             Label(quickRoom?"Quick Match":"Private room",0,270,820,44,Paper,true);
             Label(seated+" of "+capacity+" seated   /   "+(capacity==4?"Block":"Draw")+(blitz?"   /   Blitz 60s":""),0,209,810,25,Mint);
             for(int i=0;i<capacity;i++){
@@ -361,11 +362,13 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         BeginAccount();
     }
 
-    void OnDestroy() { store?.Dispose(); Session?.Dispose(); art?.Dispose(); }
+    void OnDestroy() { CloseChat(); store?.Dispose(); Session?.Dispose(); art?.Dispose(); }
 
     void Update()
     {
         if (!canvas) return;
+        if(chatPanel && Input.GetKeyDown(KeyCode.Escape)){CloseChat();return;}
+        TickChat();
 #if UNITY_STANDALONE && !UNITY_EDITOR
         if (Input.GetKeyDown(KeyCode.Escape)) { if (confirm>=0) { confirm=-1;notice=null;Draw(); } else if (showroom) { if(!finishing) {showroom=false;confirm=-1;Draw();} } else if (editing>=0) Resume(); else Application.Quit(); }
 #endif
@@ -509,13 +512,14 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         Box("Header",0,top-38,w+60,76,Dark);
         Box("Emblem",50-w/2,top-38,25,50,Color.white,art.Face(2,3,themes[0])).rectTransform.localRotation = Quaternion.Euler(0,0,15);
         if(Session!=null) Click(Box("Home",203-w/2,top-38,242,68,Dark),GoHome);
-        Label(Session==null?"CUTTHROAT":"HOME  >",203-w/2,top-26,270,30,Paper,true);
+        Label(Session==null?Application.productName:"HOME  >",203-w/2,top-26,270,Session==null?22:30,Paper,true);
         blitzLabel=Label(Session==null ? "OFFLINE" : multiplayer ? (Session.Live ? "LIVE" : "SYNC")+"  "+deadline : "PRACTICE",
             203-w/2,top-57,270,18,Mint,true);
         lastSecond=-1;
         UpdateBlitz();
         Box("Trim",0,top-77,w+60,2,Gold);
-        Label(Game.Seats<4?"R"+Game.Round+"  /  Stock "+Game.Stock:"Round " + Game.Round+"   /   First to 6",24,top-38,280,24,Mint);
+        if(multiplayer) ChatButton(78,top-38);
+        Label(multiplayer?"Round "+Game.Round:Game.Seats<4?"R"+Game.Round+"  /  Stock "+Game.Stock:"Round " + Game.Round+"   /   First to 6",multiplayer?-67:24,top-38,multiplayer?128:280,multiplayer?16:24,Mint);
         Click(Box("FX",w/2-234,top-38,90,54,Mint),()=>{
             if (Session?.Busy==true || loading) return;
             showroom=true; notice=null; Draw(); Wallet();

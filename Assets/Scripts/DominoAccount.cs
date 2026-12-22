@@ -35,7 +35,7 @@ public sealed partial class LocalDominoTable
     {
         Box("Border",0,0,740,750,Gold);
         Box("Account panel",0,0,734,744,Dark);
-        Label("C U T T H R O A T",0,322,640,22,Gold,true);
+        Label(Application.productName,0,322,640,22,Gold,true);
         Label(registering?"Create account":"Sign in",0,262,630,44,Paper,true);
         if(registering) AccountField("Display name",alias,151).onValueChanged.AddListener(value=>alias=value);
         AccountField("Email",address,registering?37:106).onValueChanged.AddListener(value=>address=value);
@@ -85,6 +85,9 @@ public sealed partial class LocalDominoTable
     {
         if(submitting)return;
         submitting=true;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        Debug.Log(registering ? "[Domino Auth] Register pressed" : "[Domino Auth] Sign in pressed");
+#endif
         var password=passwordInput.text;
         passwordInput.text="";
         var session=Session;
@@ -94,7 +97,12 @@ public sealed partial class LocalDominoTable
             Draw();
             await request;
             if(!this || Session!=session)return;
-            if(session.SignedIn) EnterTable();
+            if(session.SignedIn) {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                Debug.Log("[Domino Auth] Session received. Opening table.");
+#endif
+                EnterTable();
+            }
             else {
                 registering=false;
                 accountMessage="Check your email to activate your account, then sign in.";
@@ -102,6 +110,9 @@ public sealed partial class LocalDominoTable
         }
         catch(System.Exception ex) {
             if(!this || Session!=session)return;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Debug.LogWarning($"[Domino Auth] Failed: {ex.GetType().Name} ({ex.GetBaseException().GetType().Name})");
+#endif
             accountMessage=ex is System.InvalidOperationException ? ex.Message : "Could not reach the sign-in service.";
         }
         finally { submitting=false; if(this && accountScreen) Draw(); }
