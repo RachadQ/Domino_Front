@@ -56,16 +56,17 @@ public sealed partial class LocalDominoTable
 
     void HomeScreen()
     {
+        if(profileOpen){ProfileScreen();return;}
         counter=Node("Home screen",0,0,1200,780);
         counter.localScale=Vector3.one*Mathf.Min(w/1220,h/800);
         var teal=new Color32(21,74,76,255);
         var rose=new Color32(255,154,166,255);
         Box("Header",0,335,1152,88,Dark);
-        Box("Logo",-521,335,27,54,Color.white,art.Face(6,6,themes[0])).rectTransform.localRotation=Quaternion.Euler(0,0,-16);
-        Label(Session.DisplayName??"Guest",-310,335,360,31,Paper,true);
+        ProfileHeader();
+
         Label(walletReady?coins+" Coins":"...",48,335,217,27,Gold,true);
         Label(walletReady?rubies+" Rubies":"...",273,335,211,27,rose,true);
-        HomeButton(Session.SignedIn?"Sign out":"Sign in",472,335,172,teal,Paper,SwitchPlayer);
+        HomeButton("Settings",472,335,172,teal,Paper,OpenProfile);
 
         Box("Play trim",-201,92,750,350,Brass);
         Box("Play panel",-201,92,742,342,Dark);

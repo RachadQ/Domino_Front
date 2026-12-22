@@ -369,6 +369,8 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         if (!canvas) return;
         if(chatPanel && Input.GetKeyDown(KeyCode.Escape)){CloseChat();return;}
         if(dailyPopup && Input.GetKeyDown(KeyCode.Escape)){DismissDaily();return;}
+        if(profileOpen && Input.GetKeyDown(KeyCode.Escape)){CloseProfile();return;}
+        if(gameSettings && Input.GetKeyDown(KeyCode.Escape)){CloseGameSettings();return;}
         TickChat();
 #if UNITY_STANDALONE && !UNITY_EDITOR
         if (Input.GetKeyDown(KeyCode.Escape)) { if (confirm>=0) { confirm=-1;notice=null;Draw(); } else if (showroom) { if(!finishing) {showroom=false;confirm=-1;Draw();} } else if (editing>=0) Resume(); else Application.Quit(); }
@@ -488,6 +490,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         root.sizeDelta = new Vector2(w,h);
         var felt = Box("Felt",0,0,w,h,Color.white,art.Felt);
         felt.raycastTarget = true;
+        if(home || rooms || waiting || expired || error!=null || finishing || accountScreen)gameSettings=false;
         if(accountScreen){AccountScreen();return;}
         if(HasRecap){DrawRecap();return;}
         if (error!=null)
@@ -521,13 +524,12 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         Box("Trim",0,top-77,w+60,2,Gold);
         if(multiplayer) ChatButton(78,top-38);
         Label(multiplayer?"Round "+Game.Round:Game.Seats<4?"R"+Game.Round+"  /  Stock "+Game.Stock:"Round " + Game.Round+"   /   First to 6",multiplayer?-67:24,top-38,multiplayer?128:280,multiplayer?16:24,Mint);
-        Click(Box("FX",w/2-234,top-38,90,54,Mint),()=>{
-            if (Session?.Busy==true || loading) return;
-            showroom=true; notice=null; Draw(); Wallet();
+        HomeButton("Settings",w/2-139,top-38,220,Gold,Dark,()=>{
+            if(finishing || dragFace)return;
+            gameSettings=!gameSettings;
+            Draw();
         });
-        Label("FX",w/2-234,top-38,88,26,Dark,true);
-        Click(Box("Shop",w/2-102,top-38,150,54,Gold),()=>{ if (Session?.Busy==true) return; editing=0; notice=null; Draw(); Wallet(); });
-        Label("Shop",w/2-102,top-38,150,26,Dark,true);
+        if(gameSettings){GameSettingsScreen();return;}
         float span = Mathf.Min(460,(w-64)/(Game.Seats-1));
         for (int i=1;i<Game.Seats;i++)
         {
@@ -554,22 +556,23 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         Label((Session?.DisplayName??"YOU")+"    /    "+DominoArt.Titles[themes[0]]+"    /    "+Score(0),0,bottom+197,560,22,Gold,true);
         float step=Mathf.Min(94,(w-54)/Mathf.Max(1,Game.Hands[0].Count));
         float unit=Mathf.Min(74,step-6);
+        bool hints=Highlights;
         var hand = Game.Hands[0];
         for (int i=0;i<hand.Count;i++)
         {
             Domino t = hand[i];
             bool legal = !Game.Finished && Game.Turn == 0 && (Game.Fits(t,true) || Game.Fits(t,false));
             float x = (i-(hand.Count-1)*.5f)*step;
-            float y = bottom+87+(t==selected ? 10 : legal ? 7 : 0);
+            float y = bottom+87+(t==selected ? 10 : legal && hints ? 7 : 0);
             if (t==selected && movingToDragLayer){
                 Box("Empty slot",x,y,unit,unit*2,Shade);
                 continue;
             }
-            if (legal) Box("Legal move",x,y,Mathf.Min(step-2,unit+12),unit*2+12,t==selected ? Mint : Gold);
-            var face = Box("Hand "+t,x,y,unit,unit*2,legal || Game.Turn!=0 ? Color.white : new Color(.72f,.72f,.72f,1),art.Face(t.left,t.right,themes[0]));
+            if (legal && (hints || t==selected)) Box("Legal move",x,y,Mathf.Min(step-2,unit+12),unit*2+12,t==selected ? Mint : Gold);
+            var face = Box("Hand "+t,x,y,unit,unit*2,!hints || legal || Game.Turn!=0 ? Color.white : new Color(.72f,.72f,.72f,1),art.Face(t.left,t.right,themes[0]));
             if (legal)
             {
-                Box("Move marker",x,bottom+7,Mathf.Min(42,unit),7,t==selected ? Mint : Gold);
+                if(hints) Box("Move marker",x,bottom+7,Mathf.Min(42,unit),7,t==selected ? Mint : Gold);
                 BindHand(face,t);
             }
         }
@@ -601,7 +604,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         }
         else
         {
-            string hint = Game.Turn == 0 ? "Your turn  /  Tap or drag a highlighted tile" : Names[Game.Turn]+(multiplayer ? " to play" : " is thinking...");
+            string hint = Game.Turn == 0 ? (hints?"Your turn  /  Tap or drag a highlighted tile":"Your turn  /  Tap or drag a tile") : Names[Game.Turn]+(multiplayer ? " to play" : " is thinking...");
             Label(hint,0,bar+9,w-40,30,Paper,true);
             Label(recent,0,bar-24,w-40,22,Mint);
         }

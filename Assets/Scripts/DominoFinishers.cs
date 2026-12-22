@@ -12,7 +12,7 @@ public sealed partial class LocalDominoTable
     void FinishOrDraw(bool left)
     {
         // A blocked hand has no last-tile breakout.
-        if (!Game.Finished || Game.Winner<0 || Game.Count(Game.Winner)!=0)
+        if (!Animations || !Game.Finished || Game.Winner<0 || Game.Count(Game.Winner)!=0)
         {
             Draw();
             return;

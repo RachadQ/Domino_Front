@@ -17,6 +17,22 @@ public sealed class DominoSession : IDisposable
     string key, user, authToken, lastStyles;
     public string DisplayName {get; private set;}
     public JArray Recaps {get; private set;}=new JArray();
+    public int Avatar => Mathf.Clamp(PlayerPrefs.GetInt(key+".avatar"),0,3);
+    public bool HighlightMoves => PlayerPrefs.GetInt(key+".highlightMoves",1)!=0;
+    public void ToggleHighlights() => SavePreference(".highlightMoves",HighlightMoves?0:1);
+    public bool ShowFinishers => PlayerPrefs.GetInt(key+".finishers",1)!=0;
+    public bool DailyReminders => PlayerPrefs.GetInt(key+".reminders",1)!=0;
+
+    void SavePreference(string suffix,int value)
+    {
+        PlayerPrefs.SetInt(key+suffix,value);
+        PlayerPrefs.Save();
+    }
+
+    public void ChooseAvatar(int index) => SavePreference(".avatar",Mathf.Clamp(index,0,3));
+    public void ToggleFinishers() => SavePreference(".finishers",ShowFinishers?0:1);
+    public void ToggleReminders() => SavePreference(".reminders",DailyReminders?0:1);
+
     bool checkedDaily;
     public bool ShouldShowDaily(long resetAt,bool claimed)
     {
@@ -24,7 +40,7 @@ public sealed class DominoSession : IDisposable
         checkedDaily=true;
         string pref=key+".dailyPopup";
         string period=resetAt.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        if(claimed || PlayerPrefs.GetString(pref)==period)return false;
+        if(!DailyReminders || claimed || PlayerPrefs.GetString(pref)==period)return false;
         PlayerPrefs.SetString(pref,period);
         PlayerPrefs.Save();
         return true;
