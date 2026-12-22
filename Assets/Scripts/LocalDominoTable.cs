@@ -368,6 +368,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
     {
         if (!canvas) return;
         if(chatPanel && Input.GetKeyDown(KeyCode.Escape)){CloseChat();return;}
+        if(dailyPopup && Input.GetKeyDown(KeyCode.Escape)){DismissDaily();return;}
         TickChat();
 #if UNITY_STANDALONE && !UNITY_EDITOR
         if (Input.GetKeyDown(KeyCode.Escape)) { if (confirm>=0) { confirm=-1;notice=null;Draw(); } else if (showroom) { if(!finishing) {showroom=false;confirm=-1;Draw();} } else if (editing>=0) Resume(); else Application.Quit(); }

@@ -9,3 +9,4 @@
 - `DominoFriends.cs` manages friend codes, requests, invites and group navigation. `DominoSession.Friends` calls the authenticated Friends API.
 - LocalDominoTable.cs renders the lobby, Blitz countdown, stock and seat counts. DominoSession.cs joins and cancels Quick Match. CutthroatMatch.cs rotates two to four seats.
 - DominoChat.cs renders room chat in the lobby and at the table. DominoSession.RoomChat reads and sends messages.
+- DominoHome.DailyPopup (LocalDominoTable) offers the first daily claim on Home. DominoSession.ShouldShowDaily checks the account and server reset period. DominoFinishers.Wallet refreshes claim state.

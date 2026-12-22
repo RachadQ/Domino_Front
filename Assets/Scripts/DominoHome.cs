@@ -7,6 +7,34 @@ public sealed partial class LocalDominoTable
     int[] schedule;
     int day, claimValue;
     double resetTime;
+    bool dailyPopup;
+    long dailyResetAt;
+
+    void DismissDaily()
+    {
+        if(loading)return;
+        dailyPopup=false;
+        Draw();
+    }
+
+    void DailyPopup()
+    {
+        // Disable keyboard navigation on the home buttons behind the dialog.
+        counter.gameObject.AddComponent<CanvasGroup>().interactable=false;
+        counter=null;
+        Box("Daily shade",0,0,w,h,new Color(0,0,0,.72f)).raycastTarget=true;
+        Box("Daily rim",0,0,804,534,Brass);
+        Box("Daily sign-in",0,0,796,526,Dark);
+        Label("Daily sign-in",0,196,740,42,Paper,true);
+        Label("Day "+(day+1)+" of "+schedule.Length,0,133,740,26,Mint,true);
+        Box("Coin rim",0,40,114,114,Brass);
+        Box("Coin face",0,44,100,100,Gold);
+        Label("C",0,44,94,62,Oak,true);
+        Label("+"+claimValue+" Coins",0,-60,720,46,Gold,true);
+        Label(!walletReady && !loading?"Could not confirm your reward. Retry to check.":"Claim before midnight UTC",0,-119,740,23,Mint);
+        HomeButton("Later",-164,-194,244,Velvet,Paper,loading?null:DismissDaily);
+        HomeButton(loading?"Please wait":walletReady?"Claim reward":"Retry",132,-194,300,Gold,Dark,loading?null:()=>Wallet(walletReady?"daily":null));
+    }
 
     void GoHome()
     {
@@ -72,6 +100,12 @@ public sealed partial class LocalDominoTable
         HomeButton("Shop",302,-13,154,Gold,Dark,()=>{if(!loading){editing=0;Wallet();}});
         HomeButton("Finishers",479,-13,164,Dark,Paper,()=>{if(!loading){showroom=true;Wallet();}});
 
+        if(!loading && walletReady && schedule!=null && Session.ShouldShowDaily(dailyResetAt,claimed))
+            dailyPopup=true;
+        if(dailyPopup){
+            DailyPopup();
+            return;
+        }
         Box("Daily panel",0,-239,1152,270,Dark);
         Label("Daily sign-in",-400,-154,320,35,Paper,true);
         Label(!Session.SignedIn?"Sign in to collect Coins":claimed?"Collected  /  +"+claimValue+" Coins":"Resets at midnight UTC",

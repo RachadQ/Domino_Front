@@ -158,6 +158,8 @@ public sealed partial class LocalDominoTable
             day=(int)daily["index"];
             claimed=(bool)daily["claimed"];
             claimValue=(int)daily["amount"];
+            dailyResetAt=(long)daily["resetAt"];
+            if(claimed) dailyPopup=false;
             resetTime=Time.realtimeSinceStartupAsDouble+System.Math.Max(1,((long)daily["resetAt"]-(long)daily["serverTime"])/1000.0);
             coins=(int)state["coins"];
             rubies=(int)state["rubies"];

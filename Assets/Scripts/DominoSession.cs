@@ -17,6 +17,19 @@ public sealed class DominoSession : IDisposable
     string key, user, authToken, lastStyles;
     public string DisplayName {get; private set;}
     public JArray Recaps {get; private set;}=new JArray();
+    bool checkedDaily;
+    public bool ShouldShowDaily(long resetAt,bool claimed)
+    {
+        if(!SignedIn || checkedDaily)return false;
+        checkedDaily=true;
+        string pref=key+".dailyPopup";
+        string period=resetAt.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        if(claimed || PlayerPrefs.GetString(pref)==period)return false;
+        PlayerPrefs.SetString(pref,period);
+        PlayerPrefs.Save();
+        return true;
+    }
+
     public bool SignedIn => authToken!=null;
     public bool Expired {get;private set;}
     readonly Action<JObject> receive;
