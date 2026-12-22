@@ -14,7 +14,7 @@ public sealed partial class LocalDominoTable
             if(Session!=null)Session.ToggleHighlights();
             else {PlayerPrefs.SetInt("Offline.highlightMoves",Highlights?0:1);PlayerPrefs.Save();}
         });
-        PreferenceRow("Match finisher animations",y-86,Animations,()=>{
+        PreferenceRow("Tile animations",y-86,Animations,()=>{
             if(Session!=null)Session.ToggleFinishers();
             else {PlayerPrefs.SetInt("Offline.finishers",Animations?0:1);PlayerPrefs.Save();}
         });

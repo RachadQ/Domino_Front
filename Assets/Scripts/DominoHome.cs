@@ -99,7 +99,7 @@ public sealed partial class LocalDominoTable
         portrait.uvRect=new Rect(0,.39f,1,.39f);
         portrait.raycastTarget=false;
         HomeButton("Shop",302,-13,154,Gold,Dark,()=>{if(!loading){editing=0;Wallet();}});
-        HomeButton("Finishers",479,-13,164,Dark,Paper,()=>{if(!loading){showroom=true;Wallet();}});
+        HomeButton("FX packs",479,-13,164,Dark,Paper,()=>{if(!loading){showroom=true;Wallet();}});
 
         if(!loading && walletReady && schedule!=null && Session.ShouldShowDaily(dailyResetAt,claimed))
             dailyPopup=true;

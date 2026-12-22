@@ -44,7 +44,7 @@ public sealed partial class LocalDominoTable
         else
         {
             Tab("Tile sets",-322,!showroom);
-            Tab("Finishers",-118,showroom);
+            Tab("FX packs",-118,showroom);
         }
         Balance(false,103,coins);
         Balance(true,311,rubies);
@@ -124,7 +124,7 @@ public sealed partial class LocalDominoTable
             Box("Tile",-221,14,62,124,Color.white,art.Face(4,4,themes[0]));
         }
         Label(item,-221,-103,350,30,Paper,true);
-        Label(theme ? "Tile set" : "Finishing move",-221,-141,340,21,Mint);
+        Label(theme ? "Tile set" : "Placement + finisher",-221,-141,340,21,Mint);
         Box("Receipt",183,-26,413,306,Paper);
         Label("Your balance",183,86,390,23,Oak,true);
         Label(balance+" "+currency,183,47,388,31,Dark,true);

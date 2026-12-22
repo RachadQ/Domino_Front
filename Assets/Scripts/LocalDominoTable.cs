@@ -263,6 +263,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
     void ApplyServer(Newtonsoft.Json.Linq.JObject state)
     {
         bool sameTurn=roomId==(string)state["_id"] && Session.Revision==(int)state["__v"];
+        int previousCount=Game?.Board.Count??0;
         bool playing = !sameTurn && Game!=null && !Game.Finished && roomId==(string)state["_id"];
         bool changed=roomId!=(string)state["_id"] || waiting && (string)state["status"]!="waiting";
         roomId=(string)state["_id"];
@@ -317,7 +318,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
                 " played "+t["left"]+" : "+t["right"]);
         }
         nextMove = Time.unscaledTime+.65f;
-        if (playing && !HasRecap && !rooms && last!=null && editing<0 && !showroom) FinishOrDraw((string)last["side"]=="left");
+        if (playing && !HasRecap && !rooms && last!=null && editing<0 && !showroom) FinishOrDraw((string)last["side"]=="left",Game.Board.Count==previousCount+1 && last["tile"]?["left"]!=null);
         else Draw();
     }
 
@@ -410,7 +411,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         recent = Names[seat] + (tile == null ? " passed" : " played " + tile.left + " : " + tile.right);
         selected = null;
         nextMove = Time.unscaledTime + 1.05f;
-        FinishOrDraw(left);
+        FinishOrDraw(left,tile!=null);
     }
 
     void Continue()
@@ -672,10 +673,10 @@ public sealed partial class LocalDominoTable : MonoBehaviour
             var shadow = Box("Shadow",x,y-4,s,s*2,Shade,sprite);
             var face = Box("Board "+t,x,y,s,s*2,Color.white,sprite);
             shadow.rectTransform.localRotation = face.rectTransform.localRotation = Quaternion.Euler(0,0,angle);
-            if (finishing && i==landingIndex)
+            if ((finishing || placing) && i==landingIndex)
             {
                 landingFace=face;
-                shadow.enabled=false;
+                shadow.enabled=!finishing;
             }
             if (i==0) Target(x-reach-39,y,true,-1,n==1?reach:Mathf.Min(reach,s));
             if (i==n-1) Target(x+(reverse ? -1 : 1)*(reach+39),y,false,reverse?-1:1,n==1?reach:Mathf.Min(reach,s));

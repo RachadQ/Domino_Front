@@ -9,78 +9,115 @@ public sealed partial class LocalDominoTable
     int landingIndex, equipped;
     Image landingFace;
 
-    void FinishOrDraw(bool left)
+    bool placing;
+
+    void FinishOrDraw(bool left,bool placed)
     {
-        // A blocked hand has no last-tile breakout.
-        if (!Animations || !Game.Finished || Game.Winner<0 || Game.Count(Game.Winner)!=0)
-        {
+        if(!Animations || !placed || Game.Board.Count==0 || gameSettings || chatPanel || home || friendsOpen || error!=null){
             Draw();
             return;
         }
-        landingIndex=left ? 0 : Game.Board.Count-1;
-        var winner=Game.Winner;
-        finishing=true;
+        landingIndex=left?0:Game.Board.Count-1;
+        int seat=int.Parse(Game.Board[landingIndex].ownerId);
+        int style=seat==0?equipped:multiplayer?seatEffects[seat]:0;
+        finishing=Game.Finished && Game.Winner==seat && Game.Count(seat)==0;
+        placing=!finishing;
         landingFace=null;
         Draw();
+        placing=false;
+        if(!landingFace){finishing=false;return;}
         float span=Mathf.Min(460,(w-64)/(Game.Seats-1));
-        var start=winner==0 ? new Vector2(0,-h*.5f+94) : new Vector2((winner-Game.Seats*.5f)*span,h*.5f-127);
-        StartCoroutine(Slam(winner==0 ? equipped : multiplayer ? seatEffects[winner] : 0,start,
-            winner==0 ? "DOMINO!" : Names[winner].ToUpperInvariant()+"  WINS"));
+        var start=seat==0 ? new Vector2(0,-h*.5f+94) : new Vector2((seat-Game.Seats*.5f)*span,h*.5f-127);
+        if(finishing) StartCoroutine(Slam(style,seat==0?"DOMINO!":Names[seat].ToUpperInvariant()+"  WINS"));
+        else StartCoroutine(PlaceTile(style,start,false));
     }
 
-    void Preview(int style)
+    void Preview(int style,bool final)
     {
-        if (finishing) return;
+        if(finishing)return;
         finishing=true;
         Draw();
-        Label("FINISHER PREVIEW",0,h*.5f-86,600,28,Mint,true);
-        for (int i=0;i<3;i++)
-        {
-            var sample=Box("Sample chain",(i-1.5f)*178+21.5f,34,86,172,Color.white,art.Face(i+1,i+2,themes[i+1]));
+        Label(FxNames[style]+"   /   "+(final?new[]{"Sky dive","Lightning strike","Comet drop"}[style]:"Placement"),0,h*.5f-60,800,33,Mint,true);
+        for(int i=0;i<3;i++){
+            var sample=Box("Sample chain",(i-1.5f)*178+21.5f,-72,86,172,Color.white,art.Face(i+1,i+2,themes[0]));
             sample.rectTransform.localRotation=Quaternion.Euler(0,0,90);
         }
-        landingFace=Box("Preview tile",245.5f,34,86,172,Color.white,art.Face(4,4,themes[0]));
-        landingFace.rectTransform.localRotation=Quaternion.identity;
-        StartCoroutine(Slam(style,new Vector2(0,-h*.5f+90),FxNames[style].ToUpperInvariant()));
+        landingFace=Box("Preview tile",245.5f,-72,86,172,Color.white,art.Face(4,4,themes[0]));
+        if(final)StartCoroutine(Slam(style,"DOMINO!"));
+        else StartCoroutine(PlaceTile(style,new Vector2(0,-h*.5f+90),true));
     }
 
-    IEnumerator Slam(int style,Vector2 start,string headline)
+    IEnumerator PlaceTile(int style,Vector2 start,bool preview)
     {
         var stage=root;
         var tile=landingFace.rectTransform;
         var end=tile.anchoredPosition;
-        float angle=tile.localEulerAngles.z;
-        if(angle>180) angle-=360;
-        var tint=DominoImpact.Accent(style);
+        float angle=Mathf.DeltaAngle(0,tile.localEulerAngles.z);
+        var spark=Node("Placement",end.x,end.y,1100,1100).gameObject.AddComponent<DominoImpact>();
+        spark.raycastTarget=false;
+        spark.rectTransform.localScale=Vector3.one*(preview?.64f:.32f);
+        tile.SetAsLastSibling();
+        float flight=preview?.52f:.26f;
+        for(float clock=0;clock<flight+(preview?.95f:.36f);clock+=Time.deltaTime){
+            if(!stage || stage!=root || !tile)break;
+            float u=Mathf.Clamp01(clock/flight);
+            float arc=Mathf.Sin(u*Mathf.PI);
+            tile.anchoredPosition=Vector2.Lerp(start,end,Mathf.SmoothStep(0,1,u))+Vector2.up*(arc*90);
+            tile.localRotation=Quaternion.Euler(0,0,angle*u-arc*14);
+            tile.localScale=Vector3.one*(1+arc*.64f);
+            spark.Sample(style,(clock-flight)*(preview?1.5f:4f));
+            yield return null;
+        }
+        if(spark)Destroy(spark.gameObject);
+        if(preview){finishing=false;Draw();}
+    }
+
+    IEnumerator Slam(int style,string headline)
+    {
+        var stage=root;
+        var tile=landingFace.rectTransform;
+        var end=tile.anchoredPosition;
+        float angle=Mathf.DeltaAngle(0,tile.localEulerAngles.z);
+        float flight=style==0?1.95f:1.12f;
+        float altitude=Mathf.Max(end.y+80,Mathf.Min(h*.5f-158,330));
+        float direction=end.x<0?-1:1;
+        float exitX=Mathf.Clamp(end.x-415,-w*.31f,w*.25f);
+        var exit=new Vector2(exitX,altitude-54);
         var veil=Box("Focus",0,0,w+50,h+50,Shade);
         veil.raycastTarget=true;
         var burst=Node("Impact",end.x,end.y,w*2,h*2).gameObject.AddComponent<DominoImpact>();
         burst.raycastTarget=false;
-        var shadow=Box("Lift",0,0,tile.rect.width,tile.rect.height,Shade,landingFace.sprite).rectTransform;
+        var drop=Node("Airborne",0,0,w,h).gameObject.AddComponent<DominoDrop>();
+        drop.raycastTarget=false;
         tile.SetAsLastSibling();
-        float titleY=showroom ? -172 : -h*.5f+265;
-        var banner=Box("Winner",0,titleY,480,90,Dark);
-        var title=Label(headline,0,titleY,470,54,tint,true);
-        const float flight=.53f;
-        for(float clock=0;clock<2.08f;clock+=Time.deltaTime)
-        {
-            if (!stage || stage!=root) break;
+        float titleY=showroom ? -253 : -h*.5f+265;
+        var banner=Box("Winner",0,titleY,550,90,Dark);
+        var title=Label(headline,0,titleY,530,54,DominoImpact.Accent(style),true);
+        title.enableAutoSizing=true;
+        for(float clock=0;clock<flight+1.45f;clock+=Time.deltaTime){
+            if(!stage || stage!=root || !tile)break;
             float t=clock-flight;
-            float u=Mathf.Clamp01(clock/flight);
-            float arc=Mathf.Sin(u*Mathf.PI);
-            float punch=Mathf.Max(0,1-t*5);
-            float scale=t<0 ? 1+arc*1.18f : 1+.21f*punch*Mathf.Sin(44*t);
-            tile.anchoredPosition=Vector2.Lerp(start,end,Mathf.SmoothStep(0,1,u))
-                +Vector2.up*(arc*Mathf.Min(156,h*.18f));
+            float u=Mathf.Clamp01((clock-(style==0?.8f:0))/(flight-(style==0?.8f:0)));
+            float arc=Mathf.Sin(Mathf.PI*u);
+            float punch=Mathf.Clamp01(1-t*5);
+            float zoom=style==0?Mathf.SmoothStep(.32f,1,Mathf.Clamp01(u*2)):1;
+            float speed=(w*.5f+exitX+210)/.8f;
+            var plane=new Vector2(exitX+52+(clock-.8f)*speed,altitude);
+            var origin=style==0?exit:new Vector2(style==1?end.x:-direction*w*.38f,h*.5f+130);
+            var pos=Vector2.Lerp(origin,end,u*u);
+            if(style==0)pos.x=Mathf.Lerp(origin.x,end.x,1-(1-u)*(1-u));
+            tile.gameObject.SetActive(style!=0 || u>0);
+            tile.anchoredPosition=pos;
+            float scale=t<0 ? zoom*(1+arc*(style==0?.38f:1.3f)) : 1+.21f*punch*Mathf.Sin(44*t);
             tile.localScale=Vector3.one*scale;
-            tile.localRotation=Quaternion.Euler(0,0,angle*u-arc*14);
-            shadow.localRotation=tile.localRotation;
-            shadow.localScale=Vector3.one*(1+arc*.44f);
-            shadow.anchoredPosition=tile.anchoredPosition+new Vector2(arc*15,-4-arc*62);
-            veil.color=new Color(0,.025f,.06f,.55f*Mathf.Clamp01(Mathf.Min(clock*6,1-t*1.55f)));
-            if(t>=0) stage.anchoredPosition=new Vector2(Mathf.Sin(t*109),Mathf.Cos(t*82))*punch*10;
+            tile.localRotation=Quaternion.Euler(0,0,angle*u-arc*(style==2?160:12));
+            float radius=tile.rect.height*.5f*scale;
+            var grip=pos+(Vector2)(tile.localRotation*Vector3.up)*radius;
+            drop.Sample(style,plane,style==0?grip:pos,end,u,t,zoom);
+            veil.color=new Color(0,.025f,.06f,.52f*Mathf.Clamp01(Mathf.Min(clock*6,1-t*1.55f)));
+            if(t>=0)stage.anchoredPosition=new Vector2(Mathf.Sin(t*109),Mathf.Cos(t*82))*punch*10;
             burst.Sample(style,t);
-            float pop=Mathf.Clamp01(t*6)*Mathf.Clamp01((1.48f-t)*5);
+            float pop=Mathf.Clamp01(t*6)*Mathf.Clamp01((1.4f-t)*5);
             banner.rectTransform.localScale=title.rectTransform.localScale=Vector3.one*(pop*(1+.13f*Mathf.Sin(18*t)*Mathf.Exp(-4*t)));
             yield return null;
         }
@@ -225,8 +262,8 @@ public sealed partial class LocalDominoTable
             sample.Sample(i,i==0 ? .46f : i==1 ? .21f : .33f);
             var face=Box("Preview face",x,65,38,76,Color.white,art.Face(4,4,themes[0]));
             face.rectTransform.localRotation=Quaternion.Euler(0,0,-15);
-            Click(Box("Preview "+i,x,-35,208,54,color),()=>{confirm=-1;notice=null;Preview(id);});
-            Label("Preview",x,-35,200,25,Dark,true);
+            HomeButton("Place",x-58,-35,106,color,Dark,()=>Preview(id,false));
+            HomeButton("Final",x+58,-35,106,color,Dark,()=>Preview(id,true));
             bool canAct=Session!=null && walletReady && !loading && equipped!=i;
             string text=i==equipped ? "Equipped" : Session==null ? "Preview only" :
                 !walletReady ? "..." : owned[i] ? "Equip" : "Buy   "+prices[i]+" "+Currency(i);
@@ -234,7 +271,7 @@ public sealed partial class LocalDominoTable
             Label(text,x,-107,220,22,canAct ? Dark : Mint,true);
         }
         Label(notice ?? (Session==null ? "Connect to earn Coins and unlock effects." :
-            "Coins come from play. Rubies come from store purchases only."),0,-201,848,21,Mint);
+            "Each pack includes both animations. Tap Place or Final to preview."),0,-201,848,21,Mint);
         Click(Box("Buy Rubies",156,-279,364,64,new Color32(167,29,75,255)),BuyRubies);
         Label(store?.Price==null ? "Ruby info" : store.Busy ? "Pending..." : packAmount+" Rubies  /  "+store.Price,
             156,-279,352,24,Paper,true);
