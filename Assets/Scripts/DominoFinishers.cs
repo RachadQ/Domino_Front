@@ -4,12 +4,50 @@ using Image = UnityEngine.UI.Image;
 
 public sealed partial class LocalDominoTable
 {
-    static readonly string[] FxNames = {"Gold Rush","Voltage","Meteor"};
+    static readonly string[] FxNames = {"Gold Rush","Voltage","Meteor","Super Slam","Raise the Roof"};
     bool finishing, showroom;
     int landingIndex, equipped;
     Image landingFace;
 
-    bool placing;
+    // Keep the table's measured bends, orientation, actual faces and seat themes.
+    readonly System.Collections.Generic.List<Image> chainFaces=new System.Collections.Generic.List<Image>();
+
+    sealed class FinishLayout
+    {
+        public Vector2 end;
+        public float angle, width;
+        public RectTransform[] pieces;
+        public Vector2[] offsets;
+    }
+
+    FinishLayout FrameChain(float centerY,float maxWidth,float maxHeight)
+    {
+        var bounds=new Bounds();
+        for(int i=0;i<chainFaces.Count;i++){
+            var rect=chainFaces[i].rectTransform;
+            var size=rect.rect.size;
+            if(Mathf.Abs(rect.right.y)>.5f)size=new Vector2(size.y,size.x);
+            var box=new Bounds(rect.anchoredPosition,size);
+            if(i==0)bounds=box;else bounds.Encapsulate(box);
+        }
+        var last=landingFace.rectTransform;
+        float scale=Mathf.Min(86/last.rect.width,maxWidth/bounds.size.x,maxHeight/bounds.size.y);
+        Vector2 Map(RectTransform face)=>(face.anchoredPosition-(Vector2)bounds.center)*scale+Vector2.up*centerY;
+        var layout=new FinishLayout{
+            end=Map(last),angle=Mathf.DeltaAngle(0,last.localEulerAngles.z),width=last.rect.width*scale,
+            pieces=new RectTransform[chainFaces.Count-1],offsets=new Vector2[chainFaces.Count-1]
+        };
+        int index=0;
+        foreach(var face in chainFaces){
+            if(face==landingFace)continue;
+            var pos=Map(face.rectTransform);
+            var copy=Box("Chain "+index,pos.x,pos.y,layout.width,layout.width*2,Color.white,face.sprite).rectTransform;
+            copy.localRotation=face.rectTransform.localRotation;
+            layout.pieces[index]=copy;
+            layout.offsets[index++]=pos-layout.end;
+        }
+        return layout;
+    }
 
     void FinishOrDraw(bool left,bool placed)
     {
@@ -20,60 +58,39 @@ public sealed partial class LocalDominoTable
         landingIndex=left?0:Game.Board.Count-1;
         int seat=int.Parse(Game.Board[landingIndex].ownerId);
         int style=seat==0?equipped:multiplayer?seatEffects[seat]:0;
-        finishing=Game.Finished && Game.Winner==seat && Game.Count(seat)==0;
-        placing=!finishing;
+        finishing=placed && Game.Finished && Game.Winner==seat && Game.Count(seat)==0;
         landingFace=null;
         Draw();
-        placing=false;
-        if(!landingFace){finishing=false;return;}
-        float span=Mathf.Min(460,(w-64)/(Game.Seats-1));
-        var start=seat==0 ? new Vector2(0,-h*.5f+94) : new Vector2((seat-Game.Seats*.5f)*span,h*.5f-127);
-        if(finishing) StartCoroutine(Slam(style,seat==0?"DOMINO!":Names[seat].ToUpperInvariant()+"  WINS"));
-        else StartCoroutine(PlaceTile(style,start,false));
+        if(!finishing || !landingFace){finishing=false;return;}
+        StartCoroutine(Slam(style,seat==0?"DOMINO!":Names[seat].ToUpperInvariant()+"  WINS"));
     }
 
-    void Preview(int style,bool final)
+    void Preview(int style)
     {
         if(finishing)return;
         finishing=true;
         Draw();
-        Label(FxNames[style]+"   /   "+(final?new[]{"Sky dive","Lightning strike","Comet drop"}[style]:"Placement"),0,h*.5f-60,800,33,Mint,true);
+        Label(FxNames[style]+"   /   "+new[]{"Sky dive","Lightning strike","Comet drop","Table break","Raise the Roof"}[style],0,h*.5f-60,800,33,Mint,true);
         for(int i=0;i<3;i++){
             var sample=Box("Sample chain",(i-1.5f)*178+21.5f,-72,86,172,Color.white,art.Face(i+1,i+2,themes[0]));
+            chainFaces.Add(sample);
             sample.rectTransform.localRotation=Quaternion.Euler(0,0,90);
         }
         landingFace=Box("Preview tile",245.5f,-72,86,172,Color.white,art.Face(4,4,themes[0]));
-        if(final)StartCoroutine(Slam(style,"DOMINO!"));
-        else StartCoroutine(PlaceTile(style,new Vector2(0,-h*.5f+90),true));
-    }
-
-    IEnumerator PlaceTile(int style,Vector2 start,bool preview)
-    {
-        var stage=root;
-        var tile=landingFace.rectTransform;
-        var end=tile.anchoredPosition;
-        float angle=Mathf.DeltaAngle(0,tile.localEulerAngles.z);
-        var spark=Node("Placement",end.x,end.y,1100,1100).gameObject.AddComponent<DominoImpact>();
-        spark.raycastTarget=false;
-        spark.rectTransform.localScale=Vector3.one*(preview?.64f:.32f);
-        tile.SetAsLastSibling();
-        float flight=preview?.52f:.26f;
-        for(float clock=0;clock<flight+(preview?.95f:.36f);clock+=Time.deltaTime){
-            if(!stage || stage!=root || !tile)break;
-            float u=Mathf.Clamp01(clock/flight);
-            float arc=Mathf.Sin(u*Mathf.PI);
-            tile.anchoredPosition=Vector2.Lerp(start,end,Mathf.SmoothStep(0,1,u))+Vector2.up*(arc*90);
-            tile.localRotation=Quaternion.Euler(0,0,angle*u-arc*14);
-            tile.localScale=Vector3.one*(1+arc*.64f);
-            spark.Sample(style,(clock-flight)*(preview?1.5f:4f));
-            yield return null;
-        }
-        if(spark)Destroy(spark.gameObject);
-        if(preview){finishing=false;Draw();}
+        chainFaces.Add(landingFace);
+        StartCoroutine(Slam(style,"DOMINO!"));
     }
 
     IEnumerator Slam(int style,string headline)
     {
+        if(style==RoofId){
+            yield return RaiseTheRoof(headline);
+            yield break;
+        }
+        if(style==SuperSlamId){
+            yield return SuperSlam(headline);
+            yield break;
+        }
         var stage=root;
         var tile=landingFace.rectTransform;
         var end=tile.anchoredPosition;
@@ -129,7 +146,7 @@ public sealed partial class LocalDominoTable
     readonly int[] savedSeats={0,1,2,3};
     int coins, rubies, reward, bonus, confirm=-1, walletVersion;
     int[] prices=new int[FxNames.Length];
-    bool[] owned={true,false,false};
+    bool[] owned={true,false,false,true,true};
     bool loading, walletReady;
     string notice;
     RubyStore store;
@@ -251,7 +268,7 @@ public sealed partial class LocalDominoTable
 
     void ShowFx()
     {
-        for(int i=0;i<FxNames.Length;i++)
+        for(int i=0;i<SuperSlamId;i++)
         {
             if(!Visible(effects,i)) continue;
             int id=i;
@@ -265,16 +282,23 @@ public sealed partial class LocalDominoTable
             sample.Sample(i,i==0 ? .46f : i==1 ? .21f : .33f);
             var face=Box("Preview face",x,65,38,76,Color.white,art.Face(4,4,themes[0]));
             face.rectTransform.localRotation=Quaternion.Euler(0,0,-15);
-            HomeButton("Place",x-58,-35,106,color,Dark,()=>Preview(id,false));
-            HomeButton("Final",x+58,-35,106,color,Dark,()=>Preview(id,true));
+            HomeButton("Preview",x,-35,220,color,Dark,()=>Preview(id));
             bool canAct=Session!=null && walletReady && !loading && equipped!=i;
             string text=i==equipped ? "Equipped" : Session==null ? "Preview only" :
                 !walletReady ? "..." : owned[i] ? "Equip" : "Buy   "+prices[i]+" "+Currency(i);
             if (canAct) Click(Box("Unlock "+id,x,-107,222,54,owned[i] ? Mint : Gold),()=>ShopAction(id));
             Label(text,x,-107,220,22,canAct ? Dark : Mint,true);
         }
-        Label(notice ?? (Session==null ? "Connect to earn Coins and unlock effects." :
-            "Each pack includes both animations. Tap Place or Final to preview."),0,-201,848,21,Mint);
+        for(int i=SuperSlamId;i<=RoofId;i++){
+            int id=i;
+            float x=i==SuperSlamId?-205:205;
+            bool available=Session!=null && Visible(effects,id) && walletReady && !loading;
+            bool active=equipped==id;
+            HomeButton(FxNames[id],x-78,-202,236,Gold,Dark,()=>Preview(id));
+            HomeButton(active?"Equipped":available?"Equip":"Free",x+123,-202,148,active?Velvet:Mint,
+                active?Paper:Dark,available && !active?()=>ShopAction(id):null);
+        }
+        if(notice!=null)Label(notice,0,215,840,20,Mint);
         Click(Box("Buy Rubies",156,-279,364,64,new Color32(167,29,75,255)),BuyRubies);
         Label(store?.Price==null ? "Ruby info" : store.Busy ? "Pending..." : packAmount+" Rubies  /  "+store.Price,
             156,-279,352,24,Paper,true);

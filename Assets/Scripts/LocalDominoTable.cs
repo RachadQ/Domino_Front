@@ -27,7 +27,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
     readonly int[] seatEffects=new int[4], practiceSeats={0,1,2,3};
     int? roundPaid,winPaid;
     Newtonsoft.Json.Linq.JArray sets,effects;
-    bool Visible(Newtonsoft.Json.Linq.JArray entries,int id)=>Session==null || entries!=null && (bool)entries[id]["enabled"];
+    bool Visible(Newtonsoft.Json.Linq.JArray entries,int id)=>Session==null || entries!=null && id<entries.Count && (bool)entries[id]["enabled"];
     int Owner(int id)=>multiplayer ? (themes[0]==id?0:-1) : System.Array.IndexOf(themes,id);
     bool Owns(int id) => System.Array.IndexOf(unlocked,id)>=0;
 
@@ -477,6 +477,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
     void Draw()
     {
         if(dragFace && !movingToDragLayer){ dragFace=null; selected=null; }
+        chainFaces.Clear();
         destinations.Clear();
         counter=null;
         lastSize = canvas.rect.size;
@@ -672,8 +673,9 @@ public sealed partial class LocalDominoTable : MonoBehaviour
             float angle = bend || t.left==t.right ? 0 : reverse ? -90 : 90;
             var shadow = Box("Shadow",x,y-4,s,s*2,Shade,sprite);
             var face = Box("Board "+t,x,y,s,s*2,Color.white,sprite);
+            chainFaces.Add(face);
             shadow.rectTransform.localRotation = face.rectTransform.localRotation = Quaternion.Euler(0,0,angle);
-            if ((finishing || placing) && i==landingIndex)
+            if (finishing && i==landingIndex)
             {
                 landingFace=face;
                 shadow.enabled=!finishing;

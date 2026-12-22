@@ -13,3 +13,6 @@
 - DominoProfile.cs renders the Home profile header and settings screen. DominoSession stores the avatar and animation and reminder preferences per local profile.
 - DominoFinishers.cs pairs PlaceTile and Slam under one equipped effect ID. DominoDrop.cs draws the aircraft, jumper and elemental trails.
 - DominoToasts.cs displays non-blocking turn alerts, daily claim and reset notices, and incoming friend requests and room invites.
+- DominoSuperSlam.cs stages the five-second Super Slam (effect 3). DominoBreak.cs draws the fractured table and debris. DominoSession requests the four-pack catalog.
+- DominoRoof.cs times four strikes of the winning tile with RaiseTheRoof.wav. DominoCrowd.cs draws the reacting players. The five-pack catalog adds Raise the Roof (4).
+- FrameChain reuses DrawBoard tile positions, rotations, themes and winning end in Super Slam. Raise the Roof animates the original landingFace directly on the live table.
