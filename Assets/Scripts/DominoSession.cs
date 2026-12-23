@@ -163,6 +163,14 @@ public sealed class DominoSession : IDisposable
         catch(Exception){return false;}
     }
 
+    public async Task<JObject> ProfileStats()
+    {
+        using(var response=await http.GetAsync(endpoint+"/api/stats")){
+            response.EnsureSuccessStatusCode();
+            return JObject.Parse(await response.Content.ReadAsStringAsync());
+        }
+    }
+
     public async Task<JObject> Friends(string action,string code,string room)
     {
         if(!SignedIn)throw new InvalidOperationException("Sign in to use Friends.");

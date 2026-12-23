@@ -79,6 +79,7 @@ public sealed partial class LocalDominoTable
 
     void CloseProfile()
     {
+        if(statsOpen){statsOpen=false;statsRequest++;Draw();return;}
         if(wardrobeOpen){ExitWardrobe();return;}
         if(savingLook)return;
         profileOpen=false;
@@ -97,10 +98,12 @@ public sealed partial class LocalDominoTable
 
     void ProfileScreen()
     {
+        if(statsOpen){StatsScreen();return;}
         if(wardrobeOpen){Wardrobe();return;}
         Box("Profile rim",0,0,846,766,Brass);
         Box("Profile panel",0,0,838,758,Dark);
-        Label("Profile & settings",-110,316,550,38,Gold,true);
+        Label("Profile & settings",-178,316,425,38,Gold,true);
+        HomeButton("Stats",100,316,158,Gold,Dark,OpenStats);
         HomeButton("Done",290,316,172,Mint,Dark,CloseProfile);
         Portrait(Session.Avatar,-313,194,112);
         ProfileName(68,217,580,36);
