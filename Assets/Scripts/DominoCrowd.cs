@@ -9,6 +9,7 @@ public sealed class DominoCrowd : MaskableGraphic
     static readonly Color[] Shirts={new Color32(246,91,64,255),Teal,Gold,new Color32(138,102,220,255),new Color32(255,132,35,255)};
     static readonly Color[] Skin={new Color32(153,77,50,255),new Color32(202,113,65,255),new Color32(132,64,45,255)};
     VertexHelper mesh;
+    public bool customWinner;
     float t;
     public void Sample(float time){
         t=time;SetVerticesDirty();
@@ -80,7 +81,7 @@ public sealed class DominoCrowd : MaskableGraphic
     protected override void OnPopulateMesh(VertexHelper v)
     {
         mesh=v;v.Clear();
-        for(int i=0;i<5;i++)Person(i);
+        for(int i=0;i<5;i++)if(!customWinner || i!=2)Person(i);
         if(t>0)for(int i=0;i<90;i++){
             float a=i*2.39996f;
             var d=Dir(a+t*5);

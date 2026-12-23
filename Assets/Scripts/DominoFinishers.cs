@@ -301,12 +301,15 @@ public sealed partial class LocalDominoTable
             Label(text,x,-107,220,22,canAct ? Dark : Mint,true);
         }
         for(int i=SuperSlamId;i<=RoofId;i++){
+            if(!Visible(effects,i)) continue;
             int id=i;
             float x=i==SuperSlamId?-205:205;
-            bool available=Session!=null && Visible(effects,id) && walletReady && !loading;
+            bool available=Session!=null && walletReady && !loading;
             bool active=equipped==id;
+            string actionLabel=active?"Equipped":!available?(prices[id]>0?prices[id]+" "+Currency(id):"Free"):
+                owned[id]?"Equip":prices[id]+" "+Currency(id);
             HomeButton(FxNames[id],x-78,-202,236,Gold,Dark,()=>Preview(id));
-            HomeButton(active?"Equipped":available?"Equip":"Free",x+123,-202,148,active?Velvet:Mint,
+            HomeButton(actionLabel,x+123,-202,148,active?Velvet:owned[id]?Mint:Gold,
                 active?Paper:Dark,available && !active?()=>ShopAction(id):null);
         }
         if(notice!=null)Label(notice,0,215,840,20,Mint);

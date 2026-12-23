@@ -25,6 +25,8 @@ public sealed partial class LocalDominoTable
         var thumb=Box("Thumb",0,0,56,31,WinnerLook?.Length==10?DominoCharacter.Skin(WinnerLook):new Color32(193,99,57,255)).rectTransform;
         var crowd=Node("Cheering players",0,0,1150,900).gameObject.AddComponent<DominoCrowd>();
         crowd.raycastTarget=false;
+        var winner=Character(WinnerLook,0,0,320);
+        crowd.customWinner=winner!=null;
         var banner=Label("RAISE THE ROOF    /    "+headline,0,-h*.5f+252,840,34,Gold,true);
         banner.enableAutoSizing=true;
 
@@ -59,9 +61,21 @@ public sealed partial class LocalDominoTable
             if(impact.enabled)impact.Sample(0,elapsed*2);
             float fade=Mathf.SmoothStep(0,1,(9-clock)/.4f);
             float cheer=Mathf.SmoothStep(0,1,(clock-1.5f)/.44f)*fade;
+            float crowdY=-h*.5f-155+cheer*199;
             crowd.rectTransform.localScale=Vector3.one*.44f;
-            crowd.rectTransform.anchoredPosition=Vector2.up*(-h*.5f-155+cheer*199);
+            crowd.rectTransform.anchoredPosition=Vector2.up*crowdY;
             crowd.Sample(clock-1.5f);
+            if(winner){
+                float crowdElapsed=clock-1.5f;
+                float beat=crowdElapsed/.425f+.16f;
+                float excitement=Mathf.SmoothStep(0,1,crowdElapsed*4);
+                float u=Mathf.Repeat(beat,1);
+                float jump=excitement*4*u*(1-u);
+                float sway=Mathf.Sin(beat*Mathf.PI)*15*excitement;
+                winner.rectTransform.localScale=Vector3.one*.48f;
+                winner.rectTransform.anchoredPosition=new Vector2(sway*.44f,crowdY+(18+jump*36)*.44f);
+                winner.Cheer(excitement*(.55f+.45f*Mathf.Abs(Mathf.Sin(beat*Mathf.PI))));
+            }
             banner.rectTransform.localScale=Vector3.one*Mathf.SmoothStep(0,1,(clock-5)/.38f)*fade;
 
             yield return null;

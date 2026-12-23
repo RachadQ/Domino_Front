@@ -16,6 +16,8 @@ Use Unity 6.6.7 with the existing Canvas, uGUI and TextMeshPro controls. Open `A
 
 Keep the board legible across aspect ratios. Preserve the choice of either end when both are legal, including matching ends. Use the player's own seat for the hand and keep other hands private.
 
+Any finisher that shows skin, hands, or a winning character must use the winner's custom character skin (`DominoCharacter.Skin(WinnerLook)`) and custom `DominoCharacter` avatar rather than a random or hardcoded skin tone when a custom character is saved.
+
 ## Deployment
 
 Keep the five entry files and `.agents/` tracked on main. For a source bundle, run `git archive --format=zip --output=../Domino_Front-deploy.zip HEAD`. Deploy the resulting archive or a verified build artifact. A full Git checkout contains the agent files. Keep the deployment exclusions synchronized when adding an entry point.
