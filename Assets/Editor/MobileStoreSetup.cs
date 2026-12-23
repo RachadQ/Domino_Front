@@ -13,6 +13,7 @@ public static class MobileStoreSetup
 {
     public const string DefaultBundleId = "com.tundastudios.dominoscutthroat";
     public const string AppIconPath = "Assets/Art/AppIcon.png";
+    public const string MainScenePath = "Assets/Scenes/DominoTableScene.unity";
 
     static Texture2D LoadConfiguredAppIcon()
     {
@@ -58,16 +59,40 @@ public static class MobileStoreSetup
         return icons != null && icons.Any(t => t != null);
     }
 
+    static void EnsureBuildScenes()
+    {
+        if (!AssetDatabase.AssetPathExists(MainScenePath))
+        {
+            Debug.LogError("[Dominos Store Setup] Main scene missing at " + MainScenePath);
+            return;
+        }
+        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(MainScenePath, true) };
+    }
+
     [MenuItem("Tools/Dominos/Configure Mobile Store Settings")]
     public static void ConfigureMobileStoreSettings()
     {
+        EnsureBuildScenes();
         PlayerSettings.companyName = "Tunda Studios";
         PlayerSettings.productName = "Dominos Cut-Throat";
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Standalone, DefaultBundleId);
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, DefaultBundleId);
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, DefaultBundleId);
+
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;
+        PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
+        PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
         EditorUserBuildSettings.buildAppBundle = true;
+
+        PlayerSettings.iOS.targetOSVersionString = "15.0";
+        PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+        PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+        PlayerSettings.allowedAutorotateToLandscapeRight = true;
+        PlayerSettings.allowedAutorotateToPortrait = false;
+        PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+        PlayerSettings.stripEngineCode = true;
+        PlayerSettings.insecureHttpOption = InsecureHttpOption.NotAllowed;
 
         var icon = LoadConfiguredAppIcon();
         if (icon != null)
@@ -81,7 +106,7 @@ public static class MobileStoreSetup
         }
 
         AssetDatabase.SaveAssets();
-        Debug.Log("[Dominos Store Setup] Applied Bundle ID (" + DefaultBundleId + "), Android IL2CPP, ARM64+ARMv7, and AAB build mode.");
+        Debug.Log("[Dominos Store Setup] Configured Build Scenes (" + MainScenePath + "), Bundle ID (" + DefaultBundleId + "), Android IL2CPP/ARM64/AAB, iOS 15+, and HTTPS-only policy.");
         CheckStoreReadiness();
     }
 
@@ -89,6 +114,9 @@ public static class MobileStoreSetup
     public static void CheckStoreReadiness()
     {
         var issues = new List<string>();
+        var scenes = EditorBuildSettings.scenes;
+        if (scenes == null || !scenes.Any(s => s.enabled && s.path == MainScenePath))
+            issues.Add("Main scene " + MainScenePath + " is missing or disabled in Build Settings.");
         string androidId = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
         string iosId = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.iOS);
         if (string.IsNullOrEmpty(androidId) || androidId.Contains("DefaultCompany"))
