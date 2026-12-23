@@ -23,3 +23,5 @@
 - DominoHelp.cs renders the Cut-Throat How to Play / Rules & Modes guide from Home and Game Settings.
 - DominoInbox.cs displays all active/waiting live rooms via DominoSession.Inbox with one-tap room switching.
 - DominoChat.cs includes a Report button calling DominoSession.ReportChat; LocalDominoTable.cs adds Leave room for waiting private rooms via DominoSession.LeaveRoom.
+- DominoAccount.cs and DominoProfile.cs link to hosted Privacy Policy and Terms of Service via DominoSession.LegalUrl; DominoFinishers.cs restricts mobile Ruby checkout to signed-in accounts.
+- Assets/Plugins/iOS/PrivacyInfo.xcprivacy declares Apple Privacy Manifest entries; Assets/Editor/MobileStoreSetup.cs configures mobile Bundle ID/IL2CPP/ARM64/AAB, checks store readiness, and sets ITSAppUsesNonExemptEncryption on iOS builds.

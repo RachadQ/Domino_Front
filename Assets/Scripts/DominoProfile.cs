@@ -182,13 +182,19 @@ public sealed partial class LocalDominoTable
         GameplayRows(-76);
         if(Session.SignedIn) PreferenceRow("Daily reward popup",-262,Session.DailyReminders,Session.ToggleReminders);
         if(Session.SignedIn)
-            HomeButton("Delete account",-244,-336,246,Plum,Paper,()=>{
+            HomeButton("Delete account",-252,-336,232,Plum,Paper,()=>{
                 if(loading || submitting || savingLook)return;
                 deleteOpen=true;deleteError=null;Draw();
             });
         else
-            Label("Preferences saved locally",-144,-336,420,22,Mint);
-        HomeButton(Session.SignedIn?"Sign out":"Sign in",243,-336,238,Gold,Dark,()=>{
+            Label("Saved locally",-266,-336,204,21,Mint);
+        var priv=Box("Profile privacy",-54,-336,112,50,Velvet);
+        Click(priv,()=>Application.OpenURL(Session.LegalUrl("/privacy")));
+        Label("Privacy",-54,-336,104,20,Mint,true);
+        var terms=Box("Profile terms",64,-336,112,50,Velvet);
+        Click(terms,()=>Application.OpenURL(Session.LegalUrl("/terms")));
+        Label("Terms",64,-336,104,20,Mint,true);
+        HomeButton(Session.SignedIn?"Sign out":"Sign in",254,-336,222,Gold,Dark,()=>{
             if(loading || submitting)return;
             if(savingLook)return;
             profileOpen=false;

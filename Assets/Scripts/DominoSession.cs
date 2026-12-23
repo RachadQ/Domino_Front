@@ -13,6 +13,7 @@ public sealed class DominoSession : IDisposable
 {
     readonly HttpClient http;
     public bool Secure => endpoint.StartsWith("https://",StringComparison.OrdinalIgnoreCase);
+    public string LegalUrl(string path) => endpoint+path;
     readonly string endpoint;
     string key, user, authToken, lastStyles;
     public string DisplayName {get; private set;}

@@ -170,7 +170,7 @@ public sealed partial class LocalDominoTable
     void ConfigureStore(Newtonsoft.Json.Linq.JObject state)
     {
         packAmount=(int)state["pack"]["amount"];
-        if (!Session.Secure || store!=null || Application.isEditor) return;
+        if (!Session.SignedIn || !Session.Secure || store!=null || Application.isEditor) return;
         string platform=Application.platform==RuntimePlatform.Android ? "google" :
             Application.platform==RuntimePlatform.IPhonePlayer ? "apple" : null;
         if (platform==null || System.Array.IndexOf(state["stores"].ToObject<string[]>(),platform)<0) return;
@@ -186,7 +186,9 @@ public sealed partial class LocalDominoTable
     void BuyRubies()
     {
         confirm=-1;
-        if (store?.Price==null)
+        if (Session?.SignedIn!=true)
+            notice="Sign in to buy Rubies so purchases stay linked to your account.";
+        else if (store?.Price==null)
             notice="Mobile checkout requires a connected Google Play or Apple storefront.";
         else if (!store.Busy) store.Buy();
         Draw();

@@ -33,23 +33,31 @@ public sealed partial class LocalDominoTable
 
     void AccountScreen()
     {
-        Box("Border",0,0,740,750,Gold);
-        Box("Account panel",0,0,734,744,Dark);
-        Label(Application.productName,0,322,640,22,Gold,true);
-        Label(registering?"Create account":"Sign in",0,262,630,44,Paper,true);
-        if(registering) AccountField("Display name",alias,151).onValueChanged.AddListener(value=>alias=value);
-        AccountField("Email",address,registering?37:106).onValueChanged.AddListener(value=>address=value);
-        passwordInput=AccountField(registering?"Password  /  12 or more characters":"Password","",registering?-77:-15,true);
+        Box("Border",0,0,740,780,Gold);
+        Box("Account panel",0,0,734,774,Dark);
+        Label(Application.productName,0,336,640,22,Gold,true);
+        Label(registering?"Create account":"Sign in",0,276,630,44,Paper,true);
+        if(registering) AccountField("Display name",alias,165).onValueChanged.AddListener(value=>alias=value);
+        AccountField("Email",address,registering?51:120).onValueChanged.AddListener(value=>address=value);
+        passwordInput=AccountField(registering?"Password  /  12 or more characters":"Password","",registering?-63:-1,true);
         if(!registering) RecoveryLink("Forgot password?",0,true);
-        var note=Label(accountMessage??"Your collection and progress follow your account.",0,-146,700,19,Mint);
+        var note=Label(accountMessage??"Your collection and progress follow your account.",0,-138,700,19,Mint);
         note.enableAutoSizing=true;
         note.fontSizeMin=13;
-        ActionButton(submitting?"Please wait":registering?"Register":"Sign in",0,-209,()=>SubmitAccount());
-        ActionButton(registering?"Sign in":"Register",-147,-304,()=>{
+        ActionButton(submitting?"Please wait":registering?"Register":"Sign in",0,-200,()=>SubmitAccount());
+        ActionButton(registering?"Sign in":"Register",-147,-290,()=>{
             if(submitting)return;
             registering=!registering;accountMessage=null;Draw();
         });
-        ActionButton("Guest",147,-304,()=>{if(!submitting) EnterTable();});
+        ActionButton("Guest",147,-290,()=>{if(!submitting) EnterTable();});
+        if(Session!=null){
+            var priv=Box("Privacy link",-96,-354,170,34,Velvet);
+            Click(priv,()=>Application.OpenURL(Session.LegalUrl("/privacy")));
+            Label("Privacy Policy",-96,-354,162,17,Mint,true);
+            var terms=Box("Terms link",96,-354,170,34,Velvet);
+            Click(terms,()=>Application.OpenURL(Session.LegalUrl("/terms")));
+            Label("Terms of Service",96,-354,162,17,Mint,true);
+        }
     }
 
     void RecoveryLink(string title,float x,bool reset)
