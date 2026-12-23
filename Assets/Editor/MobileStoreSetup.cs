@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Callbacks;
@@ -11,6 +12,51 @@ using UnityEditor.iOS.Xcode;
 public static class MobileStoreSetup
 {
     public const string DefaultBundleId = "com.tundastudios.dominoscutthroat";
+    public const string AppIconPath = "Assets/Art/AppIcon.png";
+
+    static Texture2D LoadConfiguredAppIcon()
+    {
+        var importer = AssetImporter.GetAtPath(AppIconPath) as TextureImporter;
+        if (importer != null)
+        {
+            bool changed = false;
+            if (importer.textureType != TextureImporterType.Default) { importer.textureType = TextureImporterType.Default; changed = true; }
+            if (importer.npotScale != TextureImporterNPOTScale.None) { importer.npotScale = TextureImporterNPOTScale.None; changed = true; }
+            if (importer.mipmapEnabled) { importer.mipmapEnabled = false; changed = true; }
+            if (importer.alphaSource != TextureImporterAlphaSource.None) { importer.alphaSource = TextureImporterAlphaSource.None; changed = true; }
+            if (importer.maxTextureSize < 1024) { importer.maxTextureSize = 1024; changed = true; }
+            if (importer.textureCompression != TextureImporterCompression.Uncompressed) { importer.textureCompression = TextureImporterCompression.Uncompressed; changed = true; }
+            if (changed) importer.SaveAndReimport();
+        }
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(AppIconPath);
+    }
+
+    static void ApplyIconKind(NamedBuildTarget target, IconKind kind, Texture2D icon)
+    {
+        var sizes = PlayerSettings.GetIconSizes(target, kind);
+        if (sizes == null || sizes.Length == 0) return;
+        var icons = new Texture2D[sizes.Length];
+        for (int i = 0; i < icons.Length; i++) icons[i] = icon;
+        PlayerSettings.SetIcons(target, icons, kind);
+    }
+
+    static void AssignAppIcons(Texture2D icon)
+    {
+        if (icon == null) return;
+        PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+        ApplyIconKind(NamedBuildTarget.Android, IconKind.Any, icon);
+        ApplyIconKind(NamedBuildTarget.iOS, IconKind.Application, icon);
+        ApplyIconKind(NamedBuildTarget.iOS, IconKind.Settings, icon);
+        ApplyIconKind(NamedBuildTarget.iOS, IconKind.Notification, icon);
+        ApplyIconKind(NamedBuildTarget.iOS, IconKind.Spotlight, icon);
+        ApplyIconKind(NamedBuildTarget.iOS, IconKind.Store, icon);
+    }
+
+    static bool HasAssignedIcons(NamedBuildTarget target, IconKind kind)
+    {
+        var icons = PlayerSettings.GetIcons(target, kind);
+        return icons != null && icons.Any(t => t != null);
+    }
 
     [MenuItem("Tools/Dominos/Configure Mobile Store Settings")]
     public static void ConfigureMobileStoreSettings()
@@ -22,6 +68,18 @@ public static class MobileStoreSetup
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7;
         EditorUserBuildSettings.buildAppBundle = true;
+
+        var icon = LoadConfiguredAppIcon();
+        if (icon != null)
+        {
+            AssignAppIcons(icon);
+            Debug.Log("[Dominos Store Setup] Assigned 2D app icon from " + AppIconPath + " to Default, Android, and iOS slots.");
+        }
+        else
+        {
+            Debug.LogWarning("[Dominos Store Setup] App icon not found at " + AppIconPath);
+        }
+
         AssetDatabase.SaveAssets();
         Debug.Log("[Dominos Store Setup] Applied Bundle ID (" + DefaultBundleId + "), Android IL2CPP, ARM64+ARMv7, and AAB build mode.");
         CheckStoreReadiness();
@@ -45,10 +103,11 @@ public static class MobileStoreSetup
             issues.Add("Android release Keystore is not configured.");
         if (string.IsNullOrEmpty(PlayerSettings.iOS.appleDeveloperTeamID))
             issues.Add("Apple Developer Team ID is not set.");
-        if (PlayerSettings.GetIcons(NamedBuildTarget.Android, IconKind.Any).Length == 0)
-            issues.Add("Android app icons are not assigned.");
-        if (PlayerSettings.GetIcons(NamedBuildTarget.iOS, IconKind.Application).Length == 0)
-            issues.Add("iOS app icons (including 1024x1024 App Store icon) are not assigned.");
+        bool hasDefaultIcon = HasAssignedIcons(NamedBuildTarget.Unknown, IconKind.Any);
+        if (!hasDefaultIcon && !HasAssignedIcons(NamedBuildTarget.Android, IconKind.Any))
+            issues.Add("Android app icons are not assigned. Run Tools -> Dominos -> Configure Mobile Store Settings.");
+        if (!hasDefaultIcon && !HasAssignedIcons(NamedBuildTarget.iOS, IconKind.Application))
+            issues.Add("iOS app icons (including 1024x1024 App Store icon) are not assigned. Run Tools -> Dominos -> Configure Mobile Store Settings.");
         var api = Object.FindAnyObjectByType<ApiClient>();
         if (api != null && !api.BaseUrl.StartsWith("https://"))
             issues.Add("DominoTableScene ApiClient.baseUrl is '" + api.BaseUrl + "' — change to your public https:// server before building for mobile.");

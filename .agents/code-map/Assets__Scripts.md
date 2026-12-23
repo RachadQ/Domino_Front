@@ -24,4 +24,4 @@
 - DominoInbox.cs displays all active/waiting live rooms via DominoSession.Inbox with one-tap room switching.
 - DominoChat.cs includes a Report button calling DominoSession.ReportChat; LocalDominoTable.cs adds Leave room for waiting private rooms via DominoSession.LeaveRoom.
 - DominoAccount.cs and DominoProfile.cs link to hosted Privacy Policy and Terms of Service via DominoSession.LegalUrl; DominoFinishers.cs restricts mobile Ruby checkout to signed-in accounts.
-- Assets/Plugins/iOS/PrivacyInfo.xcprivacy declares Apple Privacy Manifest entries; Assets/Editor/MobileStoreSetup.cs configures mobile Bundle ID/IL2CPP/ARM64/AAB, checks store readiness, and sets ITSAppUsesNonExemptEncryption on iOS builds.
+- Assets/Plugins/iOS/PrivacyInfo.xcprivacy declares Apple Privacy Manifest entries; Assets/Art/AppIcon.png is the 1024x1024 2D app icon; Assets/Editor/MobileStoreSetup.cs assigns AppIcon.png and configures mobile Bundle ID/IL2CPP/ARM64/AAB, checks store readiness, and sets ITSAppUsesNonExemptEncryption on iOS builds.
