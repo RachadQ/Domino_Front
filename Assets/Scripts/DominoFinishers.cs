@@ -62,7 +62,12 @@ public sealed partial class LocalDominoTable
         finishing=placed && Game.Finished && Game.Winner==seat && Game.Count(seat)==0;
         landingFace=null;
         Draw();
-        if(!finishing || !landingFace){finishing=false;return;}
+        if(!finishing || !landingFace){
+            finishing=false;
+            if(placed) PlaySfx(Game.Finished && Game.Winner==0 ? DominoSfxKind.Win : DominoSfxKind.Place);
+            return;
+        }
+        PlaySfx(seat==0 ? DominoSfxKind.Win : DominoSfxKind.Slam);
         StartCoroutine(Slam(style,seat==0?"DOMINO!":Names[seat].ToUpperInvariant()+"  WINS"));
     }
 

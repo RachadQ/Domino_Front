@@ -90,6 +90,7 @@ public sealed partial class LocalDominoTable
             notifiedRoom=roomId;
             notifiedRound=Game.Round;
             notifiedTiles=Game.Board.Count;
+            PlaySfx(DominoSfxKind.Turn);
             ShowToast(Game.CanPlay(0)?"Your turn":Game.Stock>0?"Your turn   /   Draw a tile":"Your turn   /   Pass",true);
         }
         if(!toast && pendingToasts.Count>0 && !dailyPopup && !finishing && !HasRecap)

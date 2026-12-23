@@ -33,7 +33,7 @@ public sealed partial class LocalDominoTable
         var music=overlay.gameObject.AddComponent<AudioSource>();
         music.playOnAwake=false;
         music.clip=Resources.Load<AudioClip>("RaiseTheRoof");
-        if(music.clip)music.Play();
+        if(SoundOn && music.clip)music.Play();
 
         for(float clock=0;clock<9;clock+=Time.deltaTime){
             if(!stage || stage!=root || !tile)break;

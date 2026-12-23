@@ -201,6 +201,18 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         rooms=true;Draw();
     }
 
+    async void LeavePrivateRoom()
+    {
+        var source=Session;
+        if(source.Busy)return;
+        bool left=await source.LeaveRoom();
+        if(!this || Session!=source)return;
+        if(!left){source.Refresh();return;}
+        roomId=null;Game=null;
+        quickRoom=waiting=multiplayer=false;
+        rooms=true;Draw();
+    }
+
     void Rooms()
     {
         Box("Lobby trim",0,0,888,770,Brass);
@@ -227,8 +239,9 @@ public sealed partial class LocalDominoTable : MonoBehaviour
             ActionButton("Copy code",-143,-135,()=>{GUIUtility.systemCopyBuffer=roomId;roomHint="Room code copied";Draw();});
             ActionButton("Invite friends",143,-135,OpenFriends);
             Label(roomHint??(host?"Start once every seat is filled.":"Waiting for the host."),0,-201,814,22,Mint);
-            ActionButton("Home",-143,-281,GoHome);
-            if(host && seated==capacity)ActionButton("Start match",143,-281,()=>Session.Request("start"));
+            ActionButton("Home",-270,-281,GoHome);
+            ActionButton("Leave room",host && seated==capacity?0:270,-281,LeavePrivateRoom);
+            if(host && seated==capacity)ActionButton("Start match",270,-281,()=>Session.Request("start"));
             return;
         }
         Label("Game lobby",0,280,790,44,Paper,true);
@@ -251,13 +264,14 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         });
         ActionButton("4 player block",135,-167,()=>Session.Request("host",seconds:duration));
         Label(roomHint??(expired?"Previous turn expired":"Copy a friend’s room code to join."),0,-229,844,22,Mint);
-        ActionButton("Home",-260,-305,GoHome);
-        ActionButton("Join copied",0,-305,()=>{
+        HomeButton("Home",-285,-305,168,Gold,Dark,GoHome);
+        HomeButton("My tables",-95,-305,168,Velvet,Paper,OpenInbox);
+        HomeButton("Join copied",95,-305,180,Gold,Dark,()=>{
             string id=GUIUtility.systemCopyBuffer?.Trim()??"";
             if(!System.Text.RegularExpressions.Regex.IsMatch(id,"^[0-9a-fA-F]{24}$")){roomHint="Copy a valid room code first.";Draw();return;}
             Session.Request("join",room:id.ToLowerInvariant());
         });
-        ActionButton("Friends",260,-305,OpenFriends);
+        HomeButton("Friends",285,-305,168,Velvet,Paper,OpenFriends);
     }
 
     void ApplyServer(Newtonsoft.Json.Linq.JObject state)
@@ -371,6 +385,8 @@ public sealed partial class LocalDominoTable : MonoBehaviour
     {
         if (!canvas) return;
         if(chatPanel && Input.GetKeyDown(KeyCode.Escape)){CloseChat();return;}
+        if(helpOpen && Input.GetKeyDown(KeyCode.Escape)){CloseHelp();return;}
+        if(inboxOpen && Input.GetKeyDown(KeyCode.Escape)){CloseInbox();return;}
         if(dailyPopup && Input.GetKeyDown(KeyCode.Escape)){DismissDaily();return;}
         if(profileOpen && Input.GetKeyDown(KeyCode.Escape)){CloseProfile();return;}
         if(gameSettings && Input.GetKeyDown(KeyCode.Escape)){CloseGameSettings();return;}
@@ -496,8 +512,10 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         felt.raycastTarget = true;
         if(home || rooms || waiting || expired || error!=null || finishing || accountScreen)gameSettings=false;
         if(home || rooms || waiting || expired || accountScreen || error!=null || HasRecap)dealing=false;
-        if(accountScreen){character=null;AccountScreen();return;}
+        if(accountScreen){character=null;helpOpen=inboxOpen=false;AccountScreen();return;}
         if(HasRecap){DrawRecap();return;}
+        if(helpOpen){HelpScreen();return;}
+        if(inboxOpen){InboxScreen();return;}
         if (error!=null)
         {
             Label(Session?.Recovering==true ? "Reconnecting to server..." : error,0,65,w-60,30,Paper,true);
@@ -610,8 +628,8 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         else if (Game.Turn == 0 && !Game.CanPlay(0))
         {
             Label("No matching tile",-135,bar,360,30,Paper);
-            if(Game.Stock>0)ActionButton("Draw",145,bar,()=>Session.Request("draw"));
-            else ActionButton("Pass",145,bar,()=>Play(null,false));
+            if(Game.Stock>0)ActionButton("Draw",145,bar,()=>{PlaySfx(DominoSfxKind.Draw);Session.Request("draw");});
+            else ActionButton("Pass",145,bar,()=>{PlaySfx(DominoSfxKind.Pass);Play(null,false);});
         }
         else
         {

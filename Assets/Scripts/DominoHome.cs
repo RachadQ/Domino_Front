@@ -56,6 +56,8 @@ public sealed partial class LocalDominoTable
 
     void HomeScreen()
     {
+        if(helpOpen){HelpScreen();return;}
+        if(inboxOpen){InboxScreen();return;}
         if(profileOpen){ProfileScreen();return;}
         counter=Node("Home screen",0,0,1200,780);
         counter.localScale=Vector3.one*Mathf.Min(w/1220,h/800);
@@ -64,9 +66,10 @@ public sealed partial class LocalDominoTable
         Box("Header",0,335,1152,88,Dark);
         ProfileHeader();
 
-        Label(walletReady?coins+" Coins":"...",48,335,217,27,Gold,true);
-        Label(walletReady?rubies+" Rubies":"...",273,335,211,27,rose,true);
-        HomeButton("Settings",472,335,172,teal,Paper,OpenProfile);
+        Label(walletReady?coins+" Coins":"...",-10,335,180,26,Gold,true);
+        Label(walletReady?rubies+" Rubies":"...",178,335,180,26,rose,true);
+        HomeButton("Rules",342,335,124,teal,Paper,OpenHelp);
+        HomeButton("Settings",486,335,144,teal,Paper,OpenProfile);
 
         Box("Play trim",-201,92,750,350,Brass);
         Box("Play panel",-201,92,742,342,Dark);
@@ -79,18 +82,19 @@ public sealed partial class LocalDominoTable
             var face=Box("Domino",9+66*i,130-17*i*i,88,176,Color.white,art.Face(i+5,i+5,themes[i+1]));
             face.rectTransform.localRotation=Quaternion.Euler(0,0,-24*i);
         }
-        HomeButton(resume?"Resume":"Practice",-443,-13,218,Gold,Dark,()=>{
+        HomeButton(resume?"Resume":"Practice",-465,-13,166,Gold,Dark,()=>{
             if(loading||Session.Busy)return;
             home=false;
             if(resume)Session.Refresh();else Session.Request("new");
             Draw();
         });
-        HomeButton("Lobby",-201,-13,228,teal,Paper,()=>{
+        HomeButton("My tables",-289,-13,166,teal,Paper,OpenInbox);
+        HomeButton("Lobby",-113,-13,166,teal,Paper,()=>{
             if(loading||Session.Busy)return;
             home=false;rooms=true;Draw();
         });
 
-        HomeButton(alerts>0?"Friends ("+alerts+")":"Friends",41,-13,220,alerts>0?Gold:teal,alerts>0?Dark:Paper,OpenFriends);
+        HomeButton(alerts>0?"Friends ("+alerts+")":"Friends",63,-13,166,alerts>0?Gold:teal,alerts>0?Dark:Paper,OpenFriends);
         Box("Shop trim",386,92,380,350,Brass);
         Box("Shop panel",386,92,372,342,Oak);
         if(!merchantPortrait)merchantPortrait=Resources.Load<Texture2D>("DominoMerchant");

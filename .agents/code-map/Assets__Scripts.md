@@ -18,4 +18,8 @@
 - DominoFinishers.cs and DominoWardrobe.cs read DB-configured pricing/currency for bonus finishers (Super Slam, Raise the Roof) and clothing slots.
 - FrameChain reuses DrawBoard tile positions, rotations, themes and winning end in Super Slam. Raise the Roof animates the original landingFace directly on the live table.
 - DominoDeal.cs animates public seat counts and the private hand at each fresh round. DominoWardrobe.cs manages character editing and purchase confirmation. DominoCharacter.cs renders skin, hair, accessories and clothing on Home, seats and finishers.
-- DominoProfile.cs opens DominoStats.cs (OpenStats, StatsScreen) via DominoSession.ProfileStats for mode records and rankings.
+- DominoProfile.cs opens DominoStats.cs (OpenStats, StatsScreen) via DominoSession.ProfileStats for mode records and rankings, includes Sound effects toggle and in-app Delete account confirmation flow.
+- DominoSfx.cs synthesizes procedural audio effects (place, slam, draw, pass, turn, win) respecting the SoundOn preference.
+- DominoHelp.cs renders the Cut-Throat How to Play / Rules & Modes guide from Home and Game Settings.
+- DominoInbox.cs displays all active/waiting live rooms via DominoSession.Inbox with one-tap room switching.
+- DominoChat.cs includes a Report button calling DominoSession.ReportChat; LocalDominoTable.cs adds Leave room for waiting private rooms via DominoSession.LeaveRoom.

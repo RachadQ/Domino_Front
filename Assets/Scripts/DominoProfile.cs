@@ -4,7 +4,9 @@ using TMPro;
 
 public sealed partial class LocalDominoTable
 {
-    bool profileOpen,gameSettings;
+    bool profileOpen,gameSettings,deleteOpen,deletingAccount;
+    string deleteError;
+    TMP_InputField deletePasswordInput;
     bool Highlights => Session?.HighlightMoves ?? PlayerPrefs.GetInt("Offline.highlightMoves",1)!=0;
     bool Animations => Session?.ShowFinishers ?? PlayerPrefs.GetInt("Offline.finishers",1)!=0;
 
@@ -14,9 +16,13 @@ public sealed partial class LocalDominoTable
             if(Session!=null)Session.ToggleHighlights();
             else {PlayerPrefs.SetInt("Offline.highlightMoves",Highlights?0:1);PlayerPrefs.Save();}
         });
-        PreferenceRow("Tile animations",y-86,Animations,()=>{
+        PreferenceRow("Tile animations",y-62,Animations,()=>{
             if(Session!=null)Session.ToggleFinishers();
             else {PlayerPrefs.SetInt("Offline.finishers",Animations?0:1);PlayerPrefs.Save();}
+        });
+        PreferenceRow("Sound effects",y-124,SoundOn,()=>{
+            if(Session!=null)Session.ToggleSound();
+            else {PlayerPrefs.SetInt("Offline.sound",SoundOn?0:1);PlayerPrefs.Save();}
         });
     }
 
@@ -28,12 +34,13 @@ public sealed partial class LocalDominoTable
 
     void GameSettingsScreen()
     {
-        Box("Settings border",0,0,838,486,Brass);
-        Box("Settings panel",0,0,830,478,Dark);
-        Label("Gameplay settings",0,174,760,38,Gold,true);
-        GameplayRows(78);
+        Box("Settings border",0,0,838,510,Brass);
+        Box("Settings panel",0,0,830,502,Dark);
+        Label("Gameplay settings",0,192,760,38,Gold,true);
+        GameplayRows(110);
         Label(multiplayer?"Live play continues while settings are open.":"Saved on this device",0,-88,780,22,Mint);
-        ActionButton("Done",0,-168,CloseGameSettings);
+        ActionButton("How to play",-148,-172,()=>{gameSettings=false;OpenHelp();});
+        ActionButton("Done",148,-172,CloseGameSettings);
     }
     Texture2D portraits;
 
@@ -79,6 +86,7 @@ public sealed partial class LocalDominoTable
 
     void CloseProfile()
     {
+        if(deleteOpen){if(!deletingAccount){deleteOpen=false;deleteError=null;Draw();}return;}
         if(statsOpen){statsOpen=false;statsRequest++;Draw();return;}
         if(wardrobeOpen){ExitWardrobe();return;}
         if(savingLook)return;
@@ -86,18 +94,68 @@ public sealed partial class LocalDominoTable
         Draw();
     }
 
+    async void ConfirmDeleteAccount()
+    {
+        if(deletingAccount || Session?.SignedIn!=true)return;
+        string pwd=deletePasswordInput?deletePasswordInput.text:"";
+        if(deletePasswordInput)deletePasswordInput.text="";
+        if(string.IsNullOrEmpty(pwd)){deleteError="Enter your password to confirm.";Draw();return;}
+        deletingAccount=true;
+        deleteError=null;
+        Draw();
+        try{
+            await Session.DeleteAccount(pwd);
+            if(!this)return;
+            deleteOpen=profileOpen=false;
+            store?.Dispose();store=null;
+            Session.Dispose();
+            Game=null;roomId=null;selected=null;roomHint=null;
+            walletVersion++;walletReady=loading=false;sets=effects=null;
+            expired=waiting=rooms=multiplayer=showroom=false;
+            confirm=editing=previewTheme=-1;
+            coins=rubies=equipped=0;
+            for(int i=0;i<4;i++)themes[i]=i;
+            address=alias="";
+            registering=false;
+            BeginAccount();
+            accountMessage="Your account has been permanently deleted.";
+            Draw();
+        }catch(System.Exception ex){
+            if(this){
+                deleteError=ex is System.InvalidOperationException?ex.Message:"Could not delete account. Try again.";
+                Draw();
+            }
+        }finally{
+            deletingAccount=false;
+        }
+    }
+
+    void DeleteAccountScreen()
+    {
+        Box("Delete rim",0,0,760,540,Plum);
+        Box("Delete panel",0,0,752,532,Dark);
+        Label("Delete account",0,202,680,38,Gold,true);
+        var warn=Label("This permanently removes your account, friends, wallet, and wardrobe. This cannot be undone.",0,124,660,22,Paper);
+        warn.textWrappingMode=TextWrappingModes.Normal;
+        warn.rectTransform.sizeDelta=new Vector2(660,64);
+        deletePasswordInput=AccountField("Confirm password","",20,true);
+        Label(deleteError??"Enter your current password to continue.",0,-84,680,21,deleteError!=null?Gold:Mint);
+        HomeButton("Cancel",-165,-184,230,Velvet,Paper,deletingAccount?null:()=>{deleteOpen=false;deleteError=null;Draw();});
+        HomeButton(deletingAccount?"Deleting...":"Permanently delete",145,-184,310,Plum,Paper,deletingAccount?null:ConfirmDeleteAccount);
+    }
+
     void PreferenceRow(string title,float y,bool enabled,System.Action toggle)
     {
-        Box(title,0,y,760,80,Velvet);
-        Label(title,-90,y,520,27,Paper,true).alignment=TextAlignmentOptions.MidlineLeft;
-        HomeButton(enabled?"On":"Off",276,y,160,enabled?Mint:Dark,enabled?Dark:Paper,()=>{
-            toggle();
-            Draw();
-        });
+        Box(title,0,y,760,56,Velvet);
+        Label(title,-90,y,520,24,Paper,true).alignment=TextAlignmentOptions.MidlineLeft;
+        var btn=Box(title+" toggle",276,y,156,46,enabled?Mint:Dark);
+        Click(btn,()=>{toggle();Draw();});
+        Label(enabled?"On":"Off",276,y,148,22,enabled?Dark:Paper,true);
     }
 
     void ProfileScreen()
     {
+        if(deleteOpen){DeleteAccountScreen();return;}
         if(statsOpen){StatsScreen();return;}
         if(wardrobeOpen){Wardrobe();return;}
         Box("Profile rim",0,0,846,766,Brass);
@@ -113,18 +171,24 @@ public sealed partial class LocalDominoTable
         for(int i=0;i<4;i++){
             int choice=i;
             float x=(i-1.5f)*167;
-            Click(Box("Choose avatar "+i,x,8,124,124,i==Session.Avatar?Gold:Velvet),()=>{
+            Click(Box("Choose avatar "+i,x,18,116,116,i==Session.Avatar?Gold:Velvet),()=>{
                 if(savingLook || loading)return;
                 Session.ChooseAvatar(choice);
                 if(Session.SignedIn && character?.Length==10){SaveCharacter(System.Array.Empty<int>(),0);return;}
                 Draw();
             });
-            Portrait(i,x,8,108,true);
+            Portrait(i,x,18,100,true);
         }
-        GameplayRows(-95);
-        if(Session.SignedIn) PreferenceRow("Daily reward popup",-267,Session.DailyReminders,Session.ToggleReminders);
-        Label("Preferences saved locally",-144,-340,420,22,Mint);
-        HomeButton(Session.SignedIn?"Sign out":"Sign in",243,-340,238,Gold,Dark,()=>{
+        GameplayRows(-76);
+        if(Session.SignedIn) PreferenceRow("Daily reward popup",-262,Session.DailyReminders,Session.ToggleReminders);
+        if(Session.SignedIn)
+            HomeButton("Delete account",-244,-336,246,Plum,Paper,()=>{
+                if(loading || submitting || savingLook)return;
+                deleteOpen=true;deleteError=null;Draw();
+            });
+        else
+            Label("Preferences saved locally",-144,-336,420,22,Mint);
+        HomeButton(Session.SignedIn?"Sign out":"Sign in",243,-336,238,Gold,Dark,()=>{
             if(loading || submitting)return;
             if(savingLook)return;
             profileOpen=false;

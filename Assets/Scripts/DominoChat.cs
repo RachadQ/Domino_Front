@@ -48,7 +48,9 @@ public sealed partial class LocalDominoTable
         Box("Shade",0,0,10000,10000,new Color(0,0,0,.65f)).raycastTarget=true;
         Box("Chat border",0,0,840,760,Gold);
         Box("Chat panel",0,0,834,754,Dark);
-        Label("ROOM CHAT",0,328,410,32,Gold,true);
+        Label("ROOM CHAT",0,328,360,32,Gold,true);
+        Click(Box("Report chat",-316,328,152,58,Plum),ReportRoomChat);
+        Label("Report",-316,328,146,23,Paper,true);
         Click(Box("Close chat",322,328,140,58,Mint),CloseChat);
         Label("Close",322,328,136,24,Dark,true);
         history=Label("",0,95,752,26,Paper);
@@ -69,6 +71,22 @@ public sealed partial class LocalDominoTable
         reading=sending=false;
         FetchChat();
         chatInput.ActivateInputField();
+    }
+
+    bool reportingChat;
+    async void ReportRoomChat()
+    {
+        if(reportingChat || !chatPanel || Session==null || string.IsNullOrEmpty(chatRoom))return;
+        reportingChat=true;
+        if(chatStatus) chatStatus.text="Submitting report...";
+        try{
+            bool ok=await Session.ReportChat(chatRoom,"Inappropriate chat");
+            if(chatPanel && chatStatus) chatStatus.text=ok?"Report submitted":"Already reported";
+        }catch(Exception){
+            if(chatPanel && chatStatus) chatStatus.text="Report failed";
+        }finally{
+            reportingChat=false;
+        }
     }
 
     void SendChat()

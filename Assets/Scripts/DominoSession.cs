@@ -22,16 +22,45 @@ public sealed class DominoSession : IDisposable
     public void ToggleHighlights() => SavePreference(".highlightMoves",HighlightMoves?0:1);
     public bool ShowFinishers => PlayerPrefs.GetInt(key+".finishers",1)!=0;
     public bool DailyReminders => PlayerPrefs.GetInt(key+".reminders",1)!=0;
+    public bool SoundEnabled => PlayerPrefs.GetInt(key+".sound",1)!=0;
 
     void SavePreference(string suffix,int value)
     {
         PlayerPrefs.SetInt(key+suffix,value);
         PlayerPrefs.Save();
+        if(SignedIn && !disposed) _ = PushPreferences();
+    }
+
+    void ApplyCloudPreferences(JObject prefs)
+    {
+        if(prefs==null)return;
+        if(prefs["avatar"]!=null) PlayerPrefs.SetInt(key+".avatar",Mathf.Clamp((int)prefs["avatar"],0,3));
+        if(prefs["highlightMoves"]!=null) PlayerPrefs.SetInt(key+".highlightMoves",(bool)prefs["highlightMoves"]?1:0);
+        if(prefs["showFinishers"]!=null) PlayerPrefs.SetInt(key+".finishers",(bool)prefs["showFinishers"]?1:0);
+        if(prefs["dailyReminders"]!=null) PlayerPrefs.SetInt(key+".reminders",(bool)prefs["dailyReminders"]?1:0);
+        if(prefs["soundEnabled"]!=null) PlayerPrefs.SetInt(key+".sound",(bool)prefs["soundEnabled"]?1:0);
+        PlayerPrefs.Save();
+    }
+
+    async Task PushPreferences()
+    {
+        try{
+            var payload=new JObject{
+                ["avatar"]=Avatar,
+                ["highlightMoves"]=HighlightMoves,
+                ["showFinishers"]=ShowFinishers,
+                ["dailyReminders"]=DailyReminders,
+                ["soundEnabled"]=SoundEnabled
+            };
+            using(var body=new StringContent(payload.ToString(Formatting.None),Encoding.UTF8,"application/json"))
+            using(var _=await http.PostAsync(endpoint+"/api/auth/preferences",body)){}
+        }catch(Exception){}
     }
 
     public void ChooseAvatar(int index) => SavePreference(".avatar",Mathf.Clamp(index,0,3));
     public void ToggleFinishers() => SavePreference(".finishers",ShowFinishers?0:1);
     public void ToggleReminders() => SavePreference(".reminders",DailyReminders?0:1);
+    public void ToggleSound() => SavePreference(".sound",SoundEnabled?0:1);
 
     bool checkedDaily;
     public bool ShouldShowDaily(long resetAt,bool claimed)
@@ -132,6 +161,7 @@ public sealed class DominoSession : IDisposable
             Recaps=result["recaps"] as JArray??new JArray();
             DisplayName=(string)result["player"]["displayName"];
             key+="."+user;
+            ApplyCloudPreferences(result["player"]["preferences"] as JObject);
             Id=(string)result["gameId"]??"";
             http.DefaultRequestHeaders.Remove("X-User-Id");
             http.DefaultRequestHeaders.Authorization=new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer",authToken);
@@ -355,6 +385,76 @@ public sealed class DominoSession : IDisposable
             response.EnsureSuccessStatusCode();
             return (bool)JObject.Parse(await response.Content.ReadAsStringAsync())["verified"];
         }
+    }
+
+    public async Task<bool> LeaveRoom()
+    {
+        if(Busy || disposed || string.IsNullOrEmpty(Id))return false;
+        Busy=true;
+        try{
+            using(var reply=await http.PostAsync(endpoint+"/api/games/"+Id+"/leave",null)){
+                if(!reply.IsSuccessStatusCode || disposed)return false;
+                Disconnect();
+                notified=Revision=-1;
+                Id="";
+                PlayerPrefs.DeleteKey(key+".game");
+                PlayerPrefs.Save();
+                return true;
+            }
+        }catch(HttpRequestException){return false;}
+        catch(TaskCanceledException){return false;}
+        finally{Busy=false;}
+    }
+
+    public void OpenRoom(string room)
+    {
+        if(disposed || string.IsNullOrEmpty(room))return;
+        Disconnect();
+        notified=Revision=-1;
+        Id=room;
+        PlayerPrefs.SetString(key+".game",Id);
+        PlayerPrefs.Save();
+        Request();
+    }
+
+    public async Task<JArray> Inbox()
+    {
+        using(var response=await http.GetAsync(endpoint+"/api/games-inbox")){
+            response.EnsureSuccessStatusCode();
+            var data=JObject.Parse(await response.Content.ReadAsStringAsync());
+            return data["games"] as JArray ?? new JArray();
+        }
+    }
+
+    public async Task<bool> ReportChat(string room,string reason)
+    {
+        if(disposed || string.IsNullOrEmpty(room))return false;
+        using(var body=new StringContent(JsonConvert.SerializeObject(new {reason}),Encoding.UTF8,"application/json"))
+        using(var response=await http.PostAsync(endpoint+"/api/games/"+room+"/chat/report",body))
+            return response.IsSuccessStatusCode;
+    }
+
+    public async Task DeleteAccount(string password)
+    {
+        if(!SignedIn)throw new InvalidOperationException("Sign in first.");
+        using(var body=new StringContent(new JObject{["password"]=password}.ToString(Formatting.None),Encoding.UTF8,"application/json"))
+        using(var response=await http.PostAsync(endpoint+"/api/auth/delete-account",body)){
+            if(response.IsSuccessStatusCode)return;
+            var text=await response.Content.ReadAsStringAsync();
+            string msg="Could not delete account.";
+            try{ msg=(string)JObject.Parse(text)["error"]??msg; }catch(Exception){}
+            throw new InvalidOperationException(msg);
+        }
+    }
+
+    public async Task<bool> RegisterPushToken(string token,string platform)
+    {
+        if(!SignedIn || disposed || string.IsNullOrEmpty(token))return false;
+        try{
+            using(var body=new StringContent(new JObject{["token"]=token,["platform"]=platform}.ToString(Formatting.None),Encoding.UTF8,"application/json"))
+            using(var response=await http.PostAsync(endpoint+"/api/auth/push-token",body))
+                return response.IsSuccessStatusCode;
+        }catch(Exception){return false;}
     }
 
     public async Task<JArray> RoomChat(string room,string text=null)

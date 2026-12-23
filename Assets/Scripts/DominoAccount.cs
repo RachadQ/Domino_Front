@@ -40,11 +40,7 @@ public sealed partial class LocalDominoTable
         if(registering) AccountField("Display name",alias,151).onValueChanged.AddListener(value=>alias=value);
         AccountField("Email",address,registering?37:106).onValueChanged.AddListener(value=>address=value);
         passwordInput=AccountField(registering?"Password  /  12 or more characters":"Password","",registering?-77:-15,true);
-        if(!registering)
-        {
-            RecoveryLink("Forgot password?",-160,true);
-            RecoveryLink("Resend verification",160,false);
-        }
+        if(!registering) RecoveryLink("Forgot password?",0,true);
         var note=Label(accountMessage??"Your collection and progress follow your account.",0,-146,700,19,Mint);
         note.enableAutoSizing=true;
         note.fontSizeMin=13;
@@ -142,6 +138,7 @@ public sealed partial class LocalDominoTable
     void BeginAccount()
     {
         friendsOpen=addingFriend=fetchingFriends=inviteAfterHost=false;
+        helpOpen=inboxOpen=deleteOpen=false;
         enteredCode="";
         nextFriends=alerts=0;
         directory=null;
