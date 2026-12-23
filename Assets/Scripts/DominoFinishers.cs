@@ -57,6 +57,7 @@ public sealed partial class LocalDominoTable
         }
         landingIndex=left?0:Game.Board.Count-1;
         int seat=int.Parse(Game.Board[landingIndex].ownerId);
+        winningSeat=seat;
         int style=seat==0?equipped:multiplayer?seatEffects[seat]:0;
         finishing=placed && Game.Finished && Game.Winner==seat && Game.Count(seat)==0;
         landingFace=null;
@@ -106,6 +107,8 @@ public sealed partial class LocalDominoTable
         burst.raycastTarget=false;
         var drop=Node("Airborne",0,0,w,h).gameObject.AddComponent<DominoDrop>();
         drop.raycastTarget=false;
+        var winner=Character(WinnerLook,0,0,168);
+        drop.customJumper=winner!=null;
         tile.SetAsLastSibling();
         float titleY=showroom ? -253 : -h*.5f+265;
         var banner=Box("Winner",0,titleY,550,90,Dark);
@@ -131,6 +134,13 @@ public sealed partial class LocalDominoTable
             float radius=tile.rect.height*.5f*scale;
             var grip=pos+(Vector2)(tile.localRotation*Vector3.up)*radius;
             drop.Sample(style,plane,style==0?grip:pos,end,u,t,zoom);
+            if(winner){
+                bool flying=style==0 && t<0;
+                var player=winner.rectTransform;
+                player.anchoredPosition=flying?grip+Vector2.up*68*zoom:new Vector2(-345,titleY+12+14*Mathf.Abs(Mathf.Sin(t*9)));
+                player.localScale=Vector3.one*(flying?(u>0?zoom:0):Mathf.Clamp01(t*6));
+                winner.Cheer(flying?.5f:Mathf.Abs(Mathf.Sin(t*6)));
+            }
             veil.color=new Color(0,.025f,.06f,.52f*Mathf.Clamp01(Mathf.Min(clock*6,1-t*1.55f)));
             if(t>=0)stage.anchoredPosition=new Vector2(Mathf.Sin(t*109),Mathf.Cos(t*82))*punch*10;
             burst.Sample(style,t);
@@ -195,6 +205,7 @@ public sealed partial class LocalDominoTable
             var quote=action=="buyTheme"?sets[id]:action=="buy"?effects[id]:null;
             var state=await source.Finishers(action,id,action=="themes"?practiceSeats:null,quote as Newtonsoft.Json.Linq.JObject);
             if (!this || source!=Session || request!=walletVersion) return;
+            ReadCharacter(state);
             themePrices=state["themePrices"].ToObject<int[]>();
             unlocked=state["themes"].ToObject<int[]>();
             sets=(Newtonsoft.Json.Linq.JArray)state["catalog"]["themes"];

@@ -284,7 +284,7 @@ public sealed class DominoSession : IDisposable
                     int revision = (int)state["__v"];
                     string styles="";
                     foreach(var player in state["players"])
-                        styles+=player["theme"]+"/"+player["effect"]+";";
+                        styles+=player["theme"]+"/"+player["effect"]+"/"+player["character"]+";";
                     bool styleChange=styles!=lastStyles;
                     lastStyles=styles;
                     if (create || Revision!=revision || styleChange || (string)state["status"]=="expired" && !expired)
@@ -321,13 +321,13 @@ public sealed class DominoSession : IDisposable
         }
     }
 
-    public async Task<JObject> Finishers(string action=null,int id=0,int[] seats=null,JObject quote=null)
+    public async Task<JObject> Finishers(string action=null,int id=0,int[] seats=null,JObject quote=null,int[] character=null)
     {
         using (var req=new HttpRequestMessage(action==null ? HttpMethod.Get : HttpMethod.Post,
-            endpoint+"/api/finishers"))
+            endpoint+"/api/finishers?packs=5"))
         {
             if (action!=null)
-                req.Content=new StringContent(new JObject {["action"]=action,["id"]=id,["seatThemes"]=seats==null?null:new JArray(seats),["quote"]=quote}.ToString(),
+                req.Content=new StringContent(new JObject {["action"]=action,["id"]=id,["seatThemes"]=seats==null?null:new JArray(seats),["quote"]=quote,["character"]=character==null?null:new JArray(character)}.ToString(),
                     Encoding.UTF8,"application/json");
             using (var response=await http.SendAsync(req))
             {

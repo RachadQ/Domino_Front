@@ -22,9 +22,10 @@ public sealed partial class LocalDominoTable
         impact.rectTransform.localScale=Vector3.one*.54f;
         var hand=SlamHand();
         tile.SetAsLastSibling();
-        var thumb=Box("Thumb",0,0,56,31,new Color32(193,99,57,255)).rectTransform;
+        var thumb=Box("Thumb",0,0,56,31,WinnerLook?.Length==10?DominoCharacter.Skin(WinnerLook):new Color32(193,99,57,255)).rectTransform;
         var crowd=Node("Cheering players",0,0,1150,900).gameObject.AddComponent<DominoCrowd>();
         crowd.raycastTarget=false;
+        var winner=Character(WinnerLook,0,0,204);
         var banner=Label("RAISE THE ROOF    /    "+headline,0,-h*.5f+252,840,34,Gold,true);
         banner.enableAutoSizing=true;
 
@@ -62,6 +63,12 @@ public sealed partial class LocalDominoTable
             crowd.rectTransform.localScale=Vector3.one*.44f;
             crowd.rectTransform.anchoredPosition=Vector2.up*(-h*.5f-155+cheer*199);
             crowd.Sample(clock-1.5f);
+            if(winner){
+                float jump=Mathf.Abs(Mathf.Sin((clock-1.5f)*Mathf.PI/.425f));
+                winner.rectTransform.anchoredPosition=new Vector2(0,-h*.5f+93+22*jump);
+                winner.rectTransform.localScale=Vector3.one*cheer;
+                winner.Cheer(jump);
+            }
             banner.rectTransform.localScale=Vector3.one*Mathf.SmoothStep(0,1,(clock-5)/.38f)*fade;
 
             yield return null;

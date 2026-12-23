@@ -82,7 +82,7 @@ public sealed partial class LocalDominoTable
             notifiedRound=-1;
             return;
         }
-        bool atTable=!home && !rooms && !waiting && !expired && !friendsOpen &&
+        bool atTable=!dealing && !home && !rooms && !waiting && !expired && !friendsOpen &&
             !HasRecap && error==null && Game!=null && !Game.Finished;
         bool mine=atTable && Game.Turn==0 && (!blitz || Time.realtimeSinceStartupAsDouble<blitzEnd);
         if(turnToast && !mine)ClearToast();

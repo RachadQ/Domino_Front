@@ -6,6 +6,7 @@ using UnityEngine.UI;
 public sealed class DominoDrop : MaskableGraphic
 {
     Vector2 plane, rider, target;
+    public bool customJumper;
     float progress, age, lift;
     int style;
     static readonly Color Ink=new Color32(14,34,48,255);
@@ -96,7 +97,7 @@ public sealed class DominoDrop : MaskableGraphic
         var tint=DominoImpact.Accent(style);
         if(style==0){
             Aircraft(v,tint);
-            Jumper(v,tint);
+            if(!customJumper)Jumper(v,tint);
         }else if(style==1 && age<.18f){
             for(int branch=-1;branch<=1;branch++){
                 Vector2 prev=rider;

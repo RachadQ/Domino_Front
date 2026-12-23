@@ -16,3 +16,4 @@
 - DominoSuperSlam.cs stages the five-second Super Slam (effect 3). DominoBreak.cs draws the fractured table and debris. DominoSession requests the four-pack catalog.
 - DominoRoof.cs times four strikes of the winning tile with RaiseTheRoof.wav. DominoCrowd.cs draws the reacting players. The five-pack catalog adds Raise the Roof (4).
 - FrameChain reuses DrawBoard tile positions, rotations, themes and winning end in Super Slam. Raise the Roof animates the original landingFace directly on the live table.
+- DominoDeal.cs animates public seat counts and the private hand at each fresh round. DominoWardrobe.cs manages character editing and purchase confirmation. DominoCharacter.cs renders skin, hair, accessories and clothing on Home, seats and finishers.

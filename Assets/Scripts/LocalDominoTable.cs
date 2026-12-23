@@ -292,6 +292,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         for(int i=0;i<seated;i++){
             string name=(string)players[(local+i)%seated]["displayName"]??"Player";
             Names[i]=i==0?"You":name.Substring(0,System.Math.Min(10,name.Length)).Replace("<","");
+            seatLooks[i]=multiplayer?players[(local+i)%seated]["character"]?.ToObject<int[]>():null;
             if(multiplayer){
                 themes[i]=Mathf.Clamp((int?)players[(local+i)%seated]["theme"]??0,0,DominoArt.Titles.Length-1);
                 seatEffects[i]=Mathf.Clamp((int?)players[(local+i)%seated]["effect"]??0,0,FxNames.Length-1);
@@ -328,6 +329,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         store=null;
         Session?.Dispose();
         Session=null;
+        character=null;
         equipped=0;
         unlocked=new[]{0,1,2,3,4};
         for (int i=0;i<4;i++) themes[i]=i;
@@ -394,7 +396,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
             if (Session.Live!=wasLive) { wasLive=Session.Live; Draw(); }
             if (Session.Busy || Game==null) return;
         }
-        if (editing>=0 || showroom || multiplayer || rooms) return;
+        if (dealing || editing>=0 || showroom || multiplayer || rooms) return;
         if (!Game.Finished && Game.Turn != 0 && Time.unscaledTime >= nextMove)
         {
             if (Session!=null) { Session.Request("bot"); return; }
@@ -493,7 +495,8 @@ public sealed partial class LocalDominoTable : MonoBehaviour
         var felt = Box("Felt",0,0,w,h,Color.white,art.Felt);
         felt.raycastTarget = true;
         if(home || rooms || waiting || expired || error!=null || finishing || accountScreen)gameSettings=false;
-        if(accountScreen){AccountScreen();return;}
+        if(home || rooms || waiting || expired || accountScreen || error!=null || HasRecap)dealing=false;
+        if(accountScreen){character=null;AccountScreen();return;}
         if(HasRecap){DrawRecap();return;}
         if (error!=null)
         {
@@ -532,6 +535,7 @@ public sealed partial class LocalDominoTable : MonoBehaviour
             Draw();
         });
         if(gameSettings){GameSettingsScreen();return;}
+        CheckDeal();
         float span = Mathf.Min(460,(w-64)/(Game.Seats-1));
         for (int i=1;i<Game.Seats;i++)
         {
@@ -539,10 +543,13 @@ public sealed partial class LocalDominoTable : MonoBehaviour
             bool active = !Game.Finished && Game.Turn == i;
             int count=Game.Count(i);
             Box("Seat "+i,x,top-155,span-14,136,active ? Gold : Dark);
-            var title=Label(Names[i]+"  /  "+DominoArt.Titles[themes[i]],x,top-106,span-30,22,active ? Dark : Paper,true);
+            bool hasLook=multiplayer && seatLooks[i]?.Length==10;
+            var title=Label(Names[i]+"  /  "+DominoArt.Titles[themes[i]],x+(hasLook?22:0),top-106,span-(hasLook?90:30),22,active ? Dark : Paper,true);
             title.enableAutoSizing=true;
             title.fontSizeMin=14;
             Label(Score(i)+"   /   "+count+(count==1 ? " tile" : " tiles"),x,top-132,span-26,19,active ? Dark : Mint);
+            if(multiplayer)Character(seatLooks[i],x-span*.5f+36,top-119,44,true);
+            if(dealing)continue;
             float width=Mathf.Min(34,(span-44)/Mathf.Max(7,count)-4);
             for(int j=0;j<count;j++)
             {
@@ -551,11 +558,13 @@ public sealed partial class LocalDominoTable : MonoBehaviour
             }
         }
 
-        DrawBoard(36,h-556);
+        if(!dealing)DrawBoard(36,h-556);
         float bottom = -top;
         Box("Rack",0,bottom+108,w+60,216,Dark);
         Box("Rail",0,bottom+216,w+60,3,Gold);
         Label((Session?.DisplayName??"YOU")+"    /    "+DominoArt.Titles[themes[0]]+"    /    "+Score(0),0,bottom+197,560,22,Gold,true);
+        Character(character,-w/2+42,bottom+183,52,true);
+        if(dealing){StartCoroutine(DealTiles(span));return;}
         float step=Mathf.Min(94,(w-54)/Mathf.Max(1,Game.Hands[0].Count));
         float unit=Mathf.Min(74,step-6);
         bool hints=Highlights;

@@ -12,6 +12,11 @@ public sealed partial class LocalDominoTable
         counter=hand;
         Color skin=new Color32(170,82,44,255), shade=new Color32(107,43,30,255),
             light=new Color32(224,128,67,255), ink=new Color32(41,22,26,255);
+        if(WinnerLook?.Length==10){
+            skin=DominoCharacter.Skin(WinnerLook);
+            shade=Color.Lerp(skin,ink,.35f);
+            light=Color.Lerp(skin,Color.white,.18f);
+        }
         void Part(string id,float x,float y,float width,float height,Color c,float angle=0){
             var part=Box(id,x,y,width,height,c).rectTransform;
             part.localRotation=Quaternion.Euler(0,0,angle);
@@ -53,11 +58,12 @@ public sealed partial class LocalDominoTable
         var thumb=Node("Grip",0,0,0,0);
         counter=thumb;
         Box("Thumb outline",70,45,101,51,new Color32(70,27,20,255)).rectTransform.localRotation=Quaternion.Euler(0,0,-32);
-        Box("Thumb",70,46,94,43,new Color32(196,94,47,255)).rectTransform.localRotation=Quaternion.Euler(0,0,-32);
+        Box("Thumb",70,46,94,43,WinnerLook?.Length==10?DominoCharacter.Skin(WinnerLook):new Color32(196,94,47,255)).rectTransform.localRotation=Quaternion.Euler(0,0,-32);
         Box("Nail",42,62,29,26,new Color32(247,168,107,255)).rectTransform.localRotation=Quaternion.Euler(0,0,-32);
         counter=scene;
         var title=Label("SUPER SLAM",0,-190,1000,97,Gold,true);
         var result=Label(headline,0,-282,980,38,Paper,true);
+        var winner=Character(WinnerLook,-365,-150,246);
         var flash=Box("Impact flash",0,0,5000,5000,Color.white);
         counter=parent;
         float ease(float x)=>Mathf.SmoothStep(0,1,x);
@@ -95,6 +101,10 @@ public sealed partial class LocalDominoTable
             hand.localScale=thumb.localScale=Vector3.one*size;
             flash.color=new Color(1,.94f,.66f,t<0?0:.84f*Mathf.Clamp01(1-t*7));
             float pop=ease((t-.32f)/.29f);
+            if(winner){
+                winner.rectTransform.localScale=Vector3.one*pop;
+                winner.Cheer(Mathf.Abs(Mathf.Sin(t*6)));
+            }
             title.rectTransform.localScale=Vector3.one*pop*(1+.16f*Mathf.Sin((t-.32f)*18)*punch*5);
             result.rectTransform.localScale=Vector3.one*ease((t-.63f)/.26f);
             if(clock>4.62f){

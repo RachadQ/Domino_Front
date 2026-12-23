@@ -37,8 +37,12 @@ public sealed partial class LocalDominoTable
     }
     Texture2D portraits;
 
-    void Portrait(int index,float x,float y,float size)
+    void Portrait(int index,float x,float y,float size,bool picker=false)
     {
+        if(!picker && character?.Length==10 && Session.SignedIn){
+            Character(character,x,y,size,true);
+            return;
+        }
         if(!portraits) portraits=Resources.Load<Texture2D>("PlayerPortraits");
         var image=Node("Avatar "+index,x,y,size,size).gameObject.AddComponent<RawImage>();
         image.texture=portraits;
@@ -75,6 +79,8 @@ public sealed partial class LocalDominoTable
 
     void CloseProfile()
     {
+        if(wardrobeOpen){ExitWardrobe();return;}
+        if(savingLook)return;
         profileOpen=false;
         Draw();
     }
@@ -91,6 +97,7 @@ public sealed partial class LocalDominoTable
 
     void ProfileScreen()
     {
+        if(wardrobeOpen){Wardrobe();return;}
         Box("Profile rim",0,0,846,766,Brass);
         Box("Profile panel",0,0,838,758,Dark);
         Label("Profile & settings",-110,316,550,38,Gold,true);
@@ -98,21 +105,25 @@ public sealed partial class LocalDominoTable
         Portrait(Session.Avatar,-313,194,112);
         ProfileName(68,217,580,36);
         Label(Session.SignedIn?"Signed in":"Guest account",68,169,580,23,Mint).alignment=TextAlignmentOptions.MidlineLeft;
-        Label("Choose a profile picture",0,93,740,24,Paper,true);
+        if(Session.SignedIn)HomeButton("Character & clothes",165,118,363,Gold,Dark,OpenWardrobe);
+        else Label("Choose a profile picture",0,93,740,24,Paper,true);
         for(int i=0;i<4;i++){
             int choice=i;
             float x=(i-1.5f)*167;
             Click(Box("Choose avatar "+i,x,8,124,124,i==Session.Avatar?Gold:Velvet),()=>{
+                if(savingLook || loading)return;
                 Session.ChooseAvatar(choice);
+                if(Session.SignedIn && character?.Length==10){SaveCharacter(System.Array.Empty<int>(),0);return;}
                 Draw();
             });
-            Portrait(i,x,8,108);
+            Portrait(i,x,8,108,true);
         }
         GameplayRows(-95);
         if(Session.SignedIn) PreferenceRow("Daily reward popup",-267,Session.DailyReminders,Session.ToggleReminders);
-        Label("Saved on this device",-144,-340,420,22,Mint);
+        Label("Preferences saved locally",-144,-340,420,22,Mint);
         HomeButton(Session.SignedIn?"Sign out":"Sign in",243,-340,238,Gold,Dark,()=>{
             if(loading || submitting)return;
+            if(savingLook)return;
             profileOpen=false;
             SwitchPlayer();
         });
